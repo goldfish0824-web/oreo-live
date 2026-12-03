@@ -87,7 +87,7 @@
 </style>
 </head>
 <body>
-<div id="demoBanner" class="demo-banner hidden">デモモード：同じブラウザのモニター／生徒画面のデータを表示しています</div>
+<div id="demoBanner" class="demo-banner hidden">デモモード：同じブラウザの教員用ページ／生徒画面のデータを表示しています</div>
 
 <div id="login" class="login card hidden" style="display:flex;flex-direction:column;gap:12px">
   <div class="brand"><span class="logo dark"><i>O</i><i>R</i><i>E</i><i>O</i></span>Live<span class="live-dot"></span><small>参観者用ページ</small></div>
@@ -217,7 +217,7 @@
     if (msg) $("#loginMsg").textContent = msg;
   }
   if (S.s && S.key) start();
-  else showLogin(S.teacher ? "先生用の一覧は、モニターと同じ端末で開いてください（教員キーがこの端末に保存されていません）。" : "");
+  else showLogin(S.teacher ? "先生用の一覧は、教員用ページを開いたのと同じ端末で開いてください（教員キーがこの端末に保存されていません）。" : "");
   $("#btnGo").onclick = () => {
     S.s = $("#inS").value.trim().toUpperCase();
     S.key = $("#inK").value.trim();
