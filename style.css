@@ -148,6 +148,12 @@ input[type="checkbox"] { accent-color: var(--cookie); }
 }
 .toast.err { background: var(--fix); color: #fff; }
 
+/* 小さな入力の窓（参観者用ページのスタンプの名前、生徒画面の名字の聞き直し）。知らせ（.toast）はこの上に出る */
+.dlg { position: fixed; inset: 0; z-index: 40; background: rgba(21, 23, 30, 0.45); display: flex; padding: 16px; overflow-y: auto; }
+.dlg-box { margin: auto; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 22px; box-shadow: var(--shadow-lg); }
+.dlg-box h3 { margin: 0; font-size: 18px; }
+.dlg-box p { margin: 0; }
+
 .demo-banner {
   background: var(--pop); color: var(--cookie); font-size: 13px; font-weight: 600;
   padding: 6px 14px; text-align: center;

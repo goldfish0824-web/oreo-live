@@ -298,6 +298,16 @@
   </section>
 </main>
 
+<!-- 名字の聞き直し：名字を保存する前（2026-12-03 より前）にログインした生徒に、1回だけ名字を入れてもらう -->
+<div id="nameAgain" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="nameAgainTitle">
+  <div class="card dlg-box">
+    <h3 id="nameAgainTitle">名字をもう一度入れてください</h3>
+    <p class="small muted">最初にログインしたときと同じ名字（ひらがな）を、1回だけ入れてください。名字は、先生と参観の先生方が英文を読む画面に、組・番号といっしょに出ます（教室の画面には映らず、AI にも渡しません）。</p>
+    <input id="inNameAgain" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例：やまだ" aria-label="名字（ひらがな）">
+    <div class="row"><button class="btn btn-ghost" id="nameAgainLater">あとで</button><span class="spacer"></span><button class="btn btn-primary" id="nameAgainOk">OK</button></div>
+  </div>
+</div>
+
 <div id="loading" class="overlay hidden">
   <div class="cookies"><i>O</i><i>R</i><i>E</i><i>O</i></div>
   <div><b>AI にもう一度たのんでいます…</b><br><span class="muted small">10〜30秒ほどかかります。画面を閉じずに待ってください。</span></div>
@@ -532,12 +542,44 @@
   // ログインし直す（別の生徒に替わるときも）。この端末の印は消す
   function relogin(msg) {
     clearTimeout(timer);
+    askNameAgain(false);
     Object.assign(st, { phase: null, token: "", view: "" });
     store.set("oreolive_login", { s: st.s, cls: st.cls, num: st.num });
     render();
     if (msg) toast(msg, true);
   }
   const authLost = (e) => (e && e.status === 401 ? (relogin("もう一度、番号と名字を入れてください"), true) : false);
+
+  /* ---------- 名字の聞き直し ----------
+   * 名字を保存する前（2026-12-03 より前）にログインした生徒は、端末に残った印でそのまま入るので、名字が保存されない。
+   * state の needName を見て、1回だけ名字を入れてもらう（/api/login で照合し、合えば保存される。印は変わらない）。
+   * 「あとで」を押したら、この画面を開き直すまで聞かない */
+  let nameAgainOff = false;
+  function askNameAgain(need) {
+    const dlg = $("#nameAgain");
+    const show = !!need && !nameAgainOff && !!st.token;
+    if (show === !dlg.classList.contains("hidden")) return;
+    dlg.classList.toggle("hidden", !show);
+    if (show) { $("#inNameAgain").value = ""; setTimeout(() => $("#inNameAgain").focus(), 50); }
+  }
+  $("#nameAgainLater").onclick = () => { nameAgainOff = true; askNameAgain(false); };
+  $("#nameAgainOk").onclick = async () => {
+    const name = $("#inNameAgain").value.trim();
+    if (!name) return toast("名字を入力してください", true);
+    const btn = $("#nameAgainOk");
+    btn.disabled = true;
+    try {
+      await API.login({ s: st.s, cls: st.cls, num: st.num, name });
+      nameAgainOff = true;
+      askNameAgain(false);
+      toast("ありがとう！ 名字を確かめました");
+    } catch (e) {
+      toast(e.status === 401 ? "最初にログインしたときの名字とちがうようです。もう一度入れてみてください（わからないときは「あとで」を押して、先生に言ってください）" : e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  $("#inNameAgain").addEventListener("keydown", (e) => e.key === "Enter" && $("#nameAgainOk").click());
   $("#who").addEventListener("click", () => {
     if (st.view && st.view !== "login" && confirm("番号と名字を入れ直しますか？（書いた英文は消えません）")) relogin();
   });
@@ -568,6 +610,7 @@
       st.teams = res.teams || null;
       st.phase = res.phase;
       st.lesson = !!res.lesson;
+      askNameAgain(res.needName);
       if (changed) { st.view = ""; render(); }
       else if (st.view === "vote") render();
       else if (st.view === "wait") { if (teamSig() !== st.teamSig) renderTeam(); }
@@ -905,6 +948,7 @@
         if (res.topic && res.topic !== st.topic) applyTopic(res.topic);
         render();
         startPolling();
+        askNameAgain(res.needName);
       })
       .catch(() => render());
   } else render();

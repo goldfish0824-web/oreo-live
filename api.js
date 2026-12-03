@@ -259,6 +259,8 @@
       if (cls) {
         const st = studentId({ cls, num });
         needLogin(db, se, st, token);
+        // 名字がまだ保存されていない生徒には、生徒の画面で1回だけ聞き直す
+        if (!(db.logins.find((x) => x.session === se.code && x.student === st) || {}).name) out.needName = true;
         const v = db.votes.find((x) => x.session === se.code && x.student === st);
         const w = (r) => db.writings.find((x) => x.session === se.code && x.student === st && x.round === r);
         out.mine = {
