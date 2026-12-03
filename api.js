@@ -243,8 +243,10 @@
       const hash = demoHash(`${se.code}|${st}|${name}`);
       let l = db.logins.find((x) => x.session === se.code && x.student === st);
       const first = !l;
-      if (!l) { l = { session: se.code, student: st, hash, token: newToken(), at: Date.now() }; db.logins.push(l); save(db); }
+      if (!l) { l = { session: se.code, student: st, hash, token: newToken(), at: Date.now(), name }; db.logins.push(l); save(db); }
       if (l.hash !== hash) err("番号か名字がちがいます。わからないときは、先生に言ってください", 401);
+      // 名字は参観者用ページ・先生用の一覧・CSV に出す（2026-12-03）。前に登録した生徒は、名字が合ったときに埋める
+      if (!l.name) { l.name = name; save(db); }
       return { ok: true, token: l.token, first };
     },
     async state(s, cls, num, token) {
@@ -375,6 +377,8 @@
       if (dev) {
         const list = db.stamps.filter((x) => x.session === se.code);
         out.stamps = Object.fromEntries([...new Set(list.map((x) => x.student))].map((st) => [st, stampsOut(list.filter((x) => x.student === st), dev)]));
+        // 生徒の名字は、参観者用ページ・先生用の一覧（dev を送ってくる画面）にだけ返す
+        out.names = Object.fromEntries(db.logins.filter((x) => x.session === se.code && x.name).map((x) => [x.student, x.name]));
       }
       return out;
     },
@@ -537,8 +541,9 @@
         return [w.stance, w.words, w.body, f.comment || "", (f.questions || []).map((q) => `${q.en}（${q.ja}）`).join(" / "), f.corrected || "", w.translation || "", w.flag || ""];
       };
       const cols = (p) => [`${p}の立場`, `${p}の語数`, `${p}の英文`, `${p}のAIコメント`, `${p}のAIの問いかけ`, `${p}の添削後`, `${p}の和訳(AI)`, `${p}のフラグ`];
-      const head = ["組-番号", "グループ", "ディベートの立場", ...cols("読む前"), "最初の考え(投票)", ...cols("授業後"), "振り返り", ...(C.STAMPS || []).map((x) => `スタンプ「${x.ja}」`), "スタンプを押した先生"];
-      const rows = [...people.values()].map((x) => [x.student, x.grp, x.side, ...part(x.pre), x.vote, ...part(x.post), (x.post && x.post.reflection) || "", ...STAMP_IDS.map((k) => stampN(x.student, k)), whoText(x.student)].map(esc).join(","));
+      const nameOf = (st) => (db.logins.find((x) => x.session === se.code && x.student === st) || {}).name || "";
+      const head = ["組-番号", "名字", "グループ", "ディベートの立場", ...cols("読む前"), "最初の考え(投票)", ...cols("授業後"), "振り返り", ...(C.STAMPS || []).map((x) => `スタンプ「${x.ja}」`), "スタンプを押した先生"];
+      const rows = [...people.values()].map((x) => [x.student, nameOf(x.student), x.grp, x.side, ...part(x.pre), x.vote, ...part(x.post), (x.post && x.post.reflection) || "", ...STAMP_IDS.map((k) => stampN(x.student, k)), whoText(x.student)].map(esc).join(","));
       return new Blob(["﻿" + [head.map(esc).join(","), ...rows].join("\r\n")], { type: "text/csv" });
     },
     // モニターの見た目確認用：28人分のサンプル（本番のトピックは読む前と後、各 Part のディベートは1回だけ）を投入。
@@ -556,6 +561,10 @@
       db.writings = db.writings.filter((x) => x.session !== se.code);
       db.members = db.members.filter((x) => x.session !== se.code);
       db.stamps = db.stamps.filter((x) => x.session !== se.code);
+      // サンプルの生徒にもログイン（名字つき）を入れる。この名字で生徒画面にも入れる
+      db.logins = db.logins.filter((x) => x.session !== se.code);
+      const DEMO_NAMES = ["あおき", "いしかわ", "うえだ", "えんどう", "おおた", "かとう", "きむら", "くどう", "こばやし", "さいとう", "しみず", "すずき", "せきぐち", "たかはし",
+        "ちば", "つじ", "なかむら", "にしだ", "のむら", "はやし", "ひらの", "ふじた", "ほんだ", "まつもと", "みうら", "むらた", "もりた", "やまぐち"];
       const MAP = "デモの教室（5×6）";
       let map = db.seatmaps.find((m) => m.name === MAP);
       if (!map) {
@@ -574,6 +583,7 @@
       for (const cls of ["4", "5", "6"]) {
         for (let num = 1; num <= 10 && n < 28; num++, n++) {
           const student = `${cls}-${num}`;
+          db.logins.push({ session: se.code, student, hash: demoHash(`${se.code}|${student}|${DEMO_NAMES[n]}`), token: newToken(), at: base, name: DEMO_NAMES[n] });
           // 1人を除いて、自分の席を選んだことにする（班はその席から決まる）
           const seat = present[n];
           if (n !== 27) db.members.push({ session: se.code, student, seat, at: base });

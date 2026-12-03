@@ -25,6 +25,7 @@
   .stu.no { border-top-color: var(--no); }
   .stu .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 14px; }
   .stu .who { font-weight: 800; font-size: 16px; margin-right: 4px; }
+  .stu .nm { font-weight: 700; font-size: 15px; margin-right: 6px; }
   .cols { display: grid; gap: 12px; }
   @media (min-width: 760px) { .cols.two { grid-template-columns: 1fr 1fr; } }
   .col { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; }
@@ -183,7 +184,9 @@
     if (pw.s && pw.key && (!S.s || pw.s === S.s)) { S.key = pw.key; S.s = S.s || pw.s; }
     if (API.demo && !S.key && S.s) S.key = API.demoObserverKey;
   }
-  const D = { since: 0, writings: new Map(), votes: [], members: [], stamps: {}, loaded: false };
+  const D = { since: 0, writings: new Map(), votes: [], members: [], stamps: {}, names: {}, loaded: false };
+  // 生徒の名字（ログインで入れた形。2026-12-03 より前にログインした生徒は、ログインし直すまで空）
+  const nameOf = (st) => D.names[st] || "";
   // この端末の印（自分が押したスタンプを見分けて取り消せるようにするため。生徒には出さない）。保存できないブラウザでは、開いている間だけ
   const DEV = (() => {
     let id = store.get("oreolive_dev");
@@ -250,6 +253,7 @@
       T = window.OREO_TOPIC(res.topic);
       D.votes = res.votes || [];
       D.members = res.members || [];
+      D.names = res.names || {};
       const got = res.stamps || {};
       const next = {};
       for (const st of new Set([...Object.keys(got), ...Object.keys(D.stamps)])) {
@@ -372,7 +376,7 @@
       ? `<span class="badge team-${x.side}" title="ディベートで担当した班と立場">G${esc(x.grp)}・${x.side === "yes" ? "Yes" : "No"}側</span>`
       : x.grp ? `<span class="badge">G${esc(x.grp)}</span>` : "";
     return `<article class="card stu ${esc(now.stance)}">
-      <div class="meta"><span class="who">${esc(x.student.replace("-", "組"))}番</span>${team}${growth}</div>
+      <div class="meta"><span class="who">${esc(x.student.replace("-", "組"))}番</span>${nameOf(x.student) ? `<span class="nm">${esc(nameOf(x.student))}</span>` : ""}${team}${growth}</div>
       <div class="cols ${showPre ? "two" : ""}">
         ${showPre ? column(x.pre, "pre", both) : ""}
         ${column(x.post, "post", both)}
@@ -418,7 +422,7 @@
     try {
       const res = await API.stamp(S.s, S.key, { student: st, stamp: k, on, dev: DEV, name: NAME });
       D.stamps[st] = { counts: res.counts, mine: res.mine, who: res.who || [] };
-      if (on) toast(`${STAMPS.find((x) => x.id === k).icon} ${st.replace("-", "組")}番に届けました`);
+      if (on) toast(`${STAMPS.find((x) => x.id === k).icon} ${st.replace("-", "組")}番${nameOf(st) ? `（${nameOf(st)}）` : ""}に届けました`);
     } catch (err) {
       if (before) D.stamps[st] = before; else delete D.stamps[st];
       toast(err.message, true);
