@@ -306,6 +306,10 @@ window.OREO_SEAT = {
     const groups = [];
     if (best[n] < Infinity) { for (let i = n; i > 0; i -= cut[i]) groups.unshift(order.slice(i - cut[i], i)); }
     else groups.push(order); // 1〜2人・5人のときは1つの班にする（授業では起こらない）
+    // 班の番号は、通路で区切った列ごとに、左の列から、前から後ろへ（G1・G2・G3 / G4・G5・G6 / …）。
+    // 区切るときはへび順だが、番号まで折り返すと真ん中の列が後ろから G4 になってわかりにくい（先生の指示。2026-12-05）
+    const key = (g) => [Math.min(...g.map(([, c]) => c >> 1)), Math.min(...g.map(([r]) => r)), Math.min(...g.map(([, c]) => c))];
+    groups.sort((a, b) => { const p = key(a), q = key(b); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; });
     const assign = {};
     let solo = 0;
     groups.forEach((g, k) => {
