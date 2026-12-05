@@ -199,3 +199,6 @@ main > section:not(.hidden), .pane:not(.hidden) { animation: riseIn 0.32s ease b
 .seat.me { box-shadow: 0 0 0 4px var(--pop), var(--shadow-lg); transform: translateY(-2px); z-index: 1; }
 .seat.taken:not(.me) { opacity: 0.55; }
 .seat .ck { position: absolute; top: 2px; right: 6px; font-size: 0.7em; }
+/* バラバラに分けたときの、班の集まる場所（となりの班と見分けやすいよう、2色を交互に） */
+.seat.spot { background: #fff1c9; border-color: var(--pop); color: var(--cookie); }
+.seat.spot.alt { background: #e3f1e0; border-color: #8cc285; }

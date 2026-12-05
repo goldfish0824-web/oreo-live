@@ -60,6 +60,7 @@
   .team-you .tag.no { background: var(--no); }
   .team-you p { margin: 0; flex: 1 1 220px; font-size: 14.5px; }
   .team-you p small { display: block; color: var(--ink-3); margin-top: 2px; }
+  .team-you p.team-move { flex-basis: 100%; padding: 8px 12px; border-radius: 10px; background: #fff1c9; border: 2px solid var(--pop); font-weight: 700; }
   #seatGrid .seatgrid { --seat-h: 46px; gap: 6px; }
   #seatGrid .seat.absent { opacity: 0.5; }
   /* 先生からのスタンプ（押した先生ごとに、はんこの絵を並べる。絵は stamp.js） */
@@ -435,6 +436,7 @@
   const teamSig = () => JSON.stringify([st.teams && st.teams.at, st.mine && st.mine.team]);
   function renderTeam() {
     const t = st.teams, me = st.mine && st.mine.team;
+    const mix = !!(t && t.mode === "mix" && t.spots);
     st.teamSig = teamSig();
     updateWho();
     $("#teamWait").classList.toggle("hidden", !!t);
@@ -450,15 +452,25 @@
         ? `${side}側は2人。最初の立論メモは2人で書き、立論（${a}）と反論（${b}）を1人ずつ担当しよう。`
         : `${side}側はあなた1人。立論（${a}）と反論（${b}）の両方を担当します。`;
       $("#teamYou").innerHTML = `<span class="tag ${me.side}">G${esc(me.grp)}・${side}側</span>`
+        + (mix ? `<p class="team-move">座席表の<b>色のついた席（G${esc(me.grp)} の場所）</b>へ移動しよう。</p>` : "")
         + `<p>${esc(role)}<small>「${esc(yes ? T.YES_JA : T.NO_JA)}」の立場で話します（あなたの本当の意見とちがってもOK）。</small></p>`;
     }
     $("#teamYou").classList.toggle("hidden", !me);
-    $("#seatHint").textContent = me ? "席がちがっていたら、自分の席をタップし直そう。" : "上が黒板（前）です。いま座っている席をタップしてください。";
+    // バラバラに分けたとき（mix）：班は席から決まり、班ごとの「集まる場所」（spots）へ移動する。タップするのは移動する前の席
+    $("#seatHint").textContent = mix
+      ? (me ? "席がちがっていたら、移動する前の自分の席をタップし直そう。" : "上が黒板（前）です。移動する前の、いま座っている席をタップしてください。")
+      : (me ? "席がちがっていたら、自分の席をタップし直そう。" : "上が黒板（前）です。いま座っている席をタップしてください。");
+    const mySpot = mix && me ? new Set(t.spots[me.grp] || []) : new Set();
     $("#seatGrid").innerHTML = SEAT.html(t.rows, t.cols, (id) => {
       if (!t.seats.includes(id)) return null;
       const x = t.assign[id];
+      if (me && me.seat === id && x) {
+        return mix
+          ? { cls: `${x[1]} me`, html: "<small>いまの席</small>" }
+          : { cls: `${x[1]} me`, html: `<b>G${x[0]}</b><small>${x[1] === "yes" ? "Yes" : "No"}</small>` };
+      }
+      if (mySpot.has(id)) return { cls: "spot", html: `<b>G${esc(me.grp)}</b>` };
       if (!x) return { cls: "absent", html: "" };
-      if (me && me.seat === id) return { cls: `${x[1]} me`, html: `<b>G${x[0]}</b><small>${x[1] === "yes" ? "Yes" : "No"}</small>` };
       return { cls: "", html: "" };
     });
   }

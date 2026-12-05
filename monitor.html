@@ -273,6 +273,8 @@
           <select id="tMapSel" aria-label="座席表"></select>
           <div class="seg" id="tMode"><button data-m="absent">欠席をタップ</button><button data-m="swap">入れかえ</button><button data-m="edit">座席表を作る・直す</button></div>
           <span class="spacer"></span>
+          <!-- 分け方（次に「チームを分ける」を押したとき）。バラバラ：班の場所は「となり」と同じで、そこへ移動して集まる（2026-12-05） -->
+          <div class="seg" id="tHow" title="次に「チームを分ける」を押したときの分け方"><button data-h="near">となりで分ける</button><button data-h="mix">バラバラに分ける</button></div>
           <button class="btn btn-primary" id="tSplit">チームを分ける</button>
         </div>
         <div class="team-edit hidden" id="tEdit">
@@ -284,6 +286,11 @@
           <span class="small muted">机のある席をタップして選びます（点線は机のない場所）。座席表はクラスごとに保存され、次の授業でも使えます。</span>
         </div>
         <p class="team-info" id="tInfo"></p>
+        <!-- バラバラに分けたとき：席ごとの班（欠席・入れかえはこちら）と、班ごとの集まる場所（教室に映して移動する）を切り替える -->
+        <div class="row hidden" id="tShowRow" style="margin-bottom:10px">
+          <div class="seg" id="tShow"><button data-s="seats">席ごとの班</button><button data-s="spots">集まる場所</button></div>
+          <span class="small muted" id="tShowHint"></span>
+        </div>
         <div class="seat-front">前（黒板・モニター）</div>
         <div id="tGrid"></div>
         <div class="row" style="margin-top:14px">
@@ -736,9 +743,20 @@
   // 前後2人ずつの4人班（作れないところだけ3人班）になり、席ごとに G1-Yes などが決まる。生徒はタブレットで自分の席をタップする。
   const SEAT = window.OREO_SEAT;
   const teamsUI = (() => {
-    const TM = { maps: [], view: store.get("oreolive_monitor_dview") || "teams", mode: "absent", sel: null, t: null, edit: null, rev: 0, pending: false, doneAt: 0, saveT: null };
+    // how = 次に分けるときの分け方（near：となり／mix：バラバラ。この端末に覚える）、show = バラバラのときの表示（seats：席ごとの班／spots：集まる場所）
+    const TM = { maps: [], view: store.get("oreolive_monitor_dview") || "teams", mode: "absent", sel: null, t: null, edit: null, rev: 0, pending: false, doneAt: 0, saveT: null,
+      how: store.get("oreolive_monitor_split") === "mix" ? "mix" : "near", show: "seats" };
     const present = (t) => t.seats.filter((x) => !t.absent.includes(x));
     const hasSplit = (t) => !!(t && t.assign && Object.keys(t.assign).length);
+    const isMix = (t) => !!(t && t.mode === "mix" && t.spots);
+    $("#tHow").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      TM.how = b.dataset.h === "mix" ? "mix" : "near";
+      store.set("oreolive_monitor_split", TM.how);
+      render();
+    };
+    $("#tShow").onclick = (e) => { const b = e.target.closest("button"); if (b) { TM.show = b.dataset.s === "spots" ? "spots" : "seats"; TM.sel = null; render(); } };
 
     function setView(v) {
       TM.view = v === "timer" ? "timer" : "teams";
@@ -853,6 +871,7 @@
       }
       const t = TM.t;
       if (!t) return;
+      if (isMix(t) && TM.show === "spots") return toast("「席ごとの班」に切り替えると、欠席や入れかえができます", true);
       if (TM.mode === "absent") {
         const k = t.absent.indexOf(id);
         if (k >= 0) { t.absent.splice(k, 1); if (hasSplit(t)) join(t, id); } // 遅れて来た生徒：近くの3人班に入れる
@@ -870,7 +889,8 @@
       save();
       render();
     };
-    // 出席に戻した席を、いちばん近い3人班に入れる（1人の側に入るので、その班は2対2になる）
+    // 出席に戻した席を、いちばん近い3人班に入れる（1人の側に入るので、その班は2対2になる）。
+    // バラバラに分けたときは、班の人の席ではなく、その班の集まる場所までの近さで選ぶ
     function join(t, id) {
       const [r, c] = SEAT.rc(id);
       const groups = {};
@@ -878,7 +898,8 @@
       let best = null;
       for (const [g, list] of Object.entries(groups)) {
         if (list.length !== 3) continue;
-        const d = Math.min(...list.map(([s]) => { const [rr, cc] = SEAT.rc(s); return Math.abs(rr - r) + Math.abs(cc - c); }));
+        const near = isMix(t) && t.spots[g] ? t.spots[g] : list.map(([s]) => s);
+        const d = Math.min(...near.map((s) => { const [rr, cc] = SEAT.rc(s); return Math.abs(rr - r) + Math.abs(cc - c); }));
         if (!best || d < best.d) best = { g: +g, d, side: list.filter((x) => x[1] === "yes").length === 1 ? "yes" : "no" };
       }
       if (best) { t.assign[id] = [best.g, best.side]; toast(`この席を G${best.g} の ${best.side === "yes" ? "Yes" : "No"} 側に入れました`); }
@@ -890,8 +911,17 @@
       if (!t) return toast("先に座席表を選んでください", true);
       const p = present(t);
       if (p.length < 3) return toast("出席の席が少なすぎます", true);
-      if (hasSplit(t) && !confirm("チームを分け直しますか？\n（生徒が選んだ席はそのままで、班と立場が新しくなります）")) return;
-      t.assign = SEAT.split(t.rows, t.cols, p);
+      const how = TM.how === "mix" ? "バラバラに" : "となりで";
+      if (hasSplit(t) && !confirm(`チームを${how}分け直しますか？\n（生徒が選んだ席はそのままで、班と立場が新しくなります）`)) return;
+      if (TM.how === "mix") {
+        const m = SEAT.mix(t.rows, t.cols, p);
+        Object.assign(t, { assign: m.assign, spots: m.spots, mode: "mix" });
+      } else {
+        t.assign = SEAT.split(t.rows, t.cols, p);
+        t.mode = "near";
+        delete t.spots;
+      }
+      TM.show = "seats";
       TM.mode = "swap";
       TM.sel = null;
       TM.edit = null;
@@ -909,6 +939,8 @@
       const t = TM.t;
       if (!hasSplit(t) || !confirm("チーム分けを消しますか？（欠席の印は残ります）")) return;
       t.assign = {};
+      delete t.spots;
+      delete t.mode;
       TM.mode = "absent";
       save();
       render();
@@ -946,6 +978,7 @@
       }
       if (!cur || (t.at || 0) > (cur.at || 0)) {
         TM.t = { map: t.map || "", rows: t.rows, cols: t.cols, seats: t.seats || [], absent: t.absent || [], assign: t.assign || {}, at: t.at };
+        if (t.mode === "mix" && t.spots) Object.assign(TM.t, { mode: "mix", spots: t.spots });
         renderMapSel();
         render();
       }
@@ -955,10 +988,18 @@
     function render() {
       if (tab !== "debate" || TM.view !== "teams") return;
       $$("#tMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === TM.mode));
+      $$("#tHow button").forEach((b) => b.classList.toggle("on", b.dataset.h === TM.how));
       const editing = TM.mode === "edit" && TM.edit;
       $("#tEdit").classList.toggle("hidden", !editing);
       const t = TM.t;
       const split = hasSplit(t);
+      const mix = split && isMix(t) && !editing;
+      const spotsView = mix && TM.show === "spots";
+      $("#tShowRow").classList.toggle("hidden", !mix);
+      $$("#tShow button").forEach((b) => b.classList.toggle("on", b.dataset.s === (spotsView ? "spots" : "seats")));
+      $("#tShowHint").textContent = spotsView
+        ? "教室に映して「自分の班の場所へ移動しよう」と伝えます。タブレットにも、自分の班の場所が色で出ます。"
+        : "生徒が自分の席をタップしたら（✓）、「集まる場所」に切り替えて移動させます。";
       $("#tSplit").disabled = !t || !!editing;
       $("#tSplit").textContent = split ? "チームを分け直す" : "チームを分ける";
       $("#tFlip").classList.toggle("hidden", !split || !!editing);
@@ -983,10 +1024,21 @@
         const v = Object.values(sizes);
         const n4 = v.filter((n) => n === 4).length, n3 = v.filter((n) => n === 3).length, other = v.length - n4 - n3;
         const seats = Object.keys(t.assign);
-        $("#tInfo").innerHTML = `出席 ${p.length}人 → 4人班 ${n4}・3人班 ${n3}${other ? `・そのほか ${other}` : ""}　／　席を選んだ生徒 <b>${seats.filter((s) => chosen.has(s)).length}</b> / ${seats.length}`
-          + ` <span class="muted">${TM.mode === "swap" ? "（2つの席を続けてタップすると、班と立場を入れかえます）" : "（欠席の席をタップ。遅れて来た生徒の席は、近くの3人班に入ります）"}</span>`;
+        $("#tInfo").innerHTML = `${mix ? "<b>バラバラ</b>　" : ""}出席 ${p.length}人 → 4人班 ${n4}・3人班 ${n3}${other ? `・そのほか ${other}` : ""}　／　席を選んだ生徒 <b>${seats.filter((s) => chosen.has(s)).length}</b> / ${seats.length}`
+          + (spotsView ? "" : ` <span class="muted">${TM.mode === "swap" ? "（2つの席を続けてタップすると、班と立場を入れかえます）" : "（欠席の席をタップ。遅れて来た生徒の席は、近くの3人班に入ります）"}</span>`);
       } else {
         $("#tInfo").innerHTML = `出席 <b>${p.length}</b>人（欠席 ${t.absent.length}）<span class="muted">　— 欠席の席をタップしてから「チームを分ける」を押します</span>`;
+      }
+      if (spotsView) {
+        // 集まる場所：班ごとの場所に大きく G番号を出す（となりの班と見分けやすいよう、色を交互にする）
+        const spotOf = SEAT.spotOf(t);
+        $("#tGrid").innerHTML = SEAT.html(t.rows, t.cols, (id) => {
+          if (!t.seats.includes(id)) return null;
+          const g = spotOf[id];
+          if (g) return { cls: `spot${g % 2 ? "" : " alt"}`, html: `<b>G${g}</b>` };
+          return t.absent.includes(id) ? { cls: "absent", html: "" } : { cls: "", html: "" };
+        });
+        return;
       }
       $("#tGrid").innerHTML = SEAT.html(t.rows, t.cols, (id) => {
         if (!t.seats.includes(id)) return null;

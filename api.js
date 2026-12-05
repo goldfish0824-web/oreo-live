@@ -255,7 +255,10 @@
       const se = sess(db, s);
       const out = { code: se.code, phase: se.phase, lesson: lessonOpen(se), topic: topicOf(se) };
       const split = splitOf(se);
-      if (split) out.teams = { rows: split.rows, cols: split.cols, seats: split.seats, assign: split.assign, at: split.at };
+      if (split) {
+        out.teams = { rows: split.rows, cols: split.cols, seats: split.seats, assign: split.assign, at: split.at };
+        if (split.mode === "mix" && split.spots) Object.assign(out.teams, { mode: "mix", spots: split.spots }); // バラバラ：班ごとの集まる場所
+      }
       if (cls) {
         const st = studentId({ cls, num });
         needLogin(db, se, st, token);

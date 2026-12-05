@@ -329,4 +329,50 @@ window.OREO_SEAT = {
     });
     return assign;
   },
+  // バラバラに分ける（2026-12-05。先生の指示。Part ごとのディベートで、毎回ちがう相手と組めるように）。
+  // 班の数と人数（4人・3人）は「となりで分ける」（split）と同じにし、split の班の席を、その班の「集まる場所」（spots）にする。
+  // 出席している席を混ぜて班に入れ、班の中の Yes と No もランダムにする（4人班は2対2、3人班は1人の側を Yes・No 交互に）。
+  // 何回か混ぜて、もとのとなりの班で同じだった2人が、また同じ班に入る数がいちばん少ないものを選ぶ。
+  // 戻り値：{ assign: { 席: [班, "yes"|"no"] }, spots: { 班: [席, …] } }
+  mix(rows, cols, present, tries = 40) {
+    const S = window.OREO_SEAT;
+    const base = S.split(rows, cols, present);
+    const spots = {};
+    Object.entries(base).forEach(([id, [g]]) => (spots[g] = spots[g] || []).push(id));
+    const gs = Object.keys(spots).map(Number).sort((a, b) => a - b);
+    const rand = (n) => Math.floor(Math.random() * n);
+    const shuffle = (list) => {
+      const a = list.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    };
+    let best = null;
+    for (let t = 0; t < tries; t++) {
+      const order = shuffle(Object.keys(base));
+      const groups = {};
+      let k = 0;
+      for (const g of gs) { groups[g] = order.slice(k, k + spots[g].length); k += spots[g].length; }
+      let same = 0;
+      for (const g of gs) {
+        const m = groups[g];
+        for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) if (base[m[i]][0] === base[m[j]][0]) same++;
+      }
+      if (!best || same < best.same) best = { same, groups };
+      if (!same) break;
+    }
+    const assign = {};
+    let solo = rand(2);
+    for (const g of gs) {
+      const m = shuffle(best ? best.groups[g] : []);
+      const nYes = m.length === 3 ? (solo++ % 2 === 0 ? 1 : 2) : Math.ceil(m.length / 2);
+      m.forEach((id, i) => (assign[id] = [g, i < nYes ? "yes" : "no"]));
+    }
+    return { assign, spots };
+  },
+  // 集まる場所（spots）から「席 → 班」を引く表
+  spotOf(t) {
+    const out = {};
+    Object.entries((t && t.spots) || {}).forEach(([g, list]) => (list || []).forEach((id) => (out[id] = g)));
+    return out;
+  },
 };
