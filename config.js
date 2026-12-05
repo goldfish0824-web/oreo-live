@@ -12,7 +12,7 @@ window.OREO_CONFIG = {
 
   // ライティング（読む前・授業の後とも、1人1回だけ提出。提出すると、AI のコメント・問いかけ・添削が届く）
   PRE_WRITING_MINUTES: 10, // 本文を読む前のライティング（単元前）
-  PRE_SUBMIT_HINT_MINUTE: 8, // この時点でモニターに「提出しよう」を表示
+  PRE_SUBMIT_HINT_MINUTE: 8, // この時点でモニターに「提出しよう」を表示（「±1分」で時間を変えたときは、終わりまでの残りが同じ（10−8＝2分）になったときに出す）
   WRITING_MINUTES: 12, // 研究授業のライティング（ディベートの後）
   SUBMIT_HINT_MINUTE: 9,
   REFLECTION_MINUTES: 5, // 振り返り（モニターの「5 振り返り」タブのタイマー。時間調整を兼ねる）

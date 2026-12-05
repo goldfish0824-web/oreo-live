@@ -317,6 +317,8 @@
             <button class="btn" id="dPrev">◀ 前へ</button>
             <button class="btn btn-primary" id="dToggle">▶ スタート</button>
             <button class="btn" id="dNext">次へ ▶</button>
+            <button class="btn" id="dMinus" title="↓ キー">−30秒</button>
+            <button class="btn" id="dPlus" title="↑ キー">＋30秒</button>
             <button class="btn btn-ghost" id="dReset">↺ やり直す</button>
           </div>
         </div>
@@ -343,6 +345,8 @@
           <div class="timer-ctrl">
             <button class="btn btn-primary" id="wStart">▶ ライティング開始</button>
             <button class="btn" id="wPause">一時停止</button>
+            <button class="btn" id="wMinus" title="↓ キー">−1分</button>
+            <button class="btn" id="wPlus" title="↑ キー">＋1分</button>
             <button class="btn btn-ghost" id="wReset">↺ リセット</button>
           </div>
         </div>
@@ -391,8 +395,8 @@
             <div class="prog"><div id="rfProg"></div></div>
             <div class="timer-ctrl">
               <button class="btn btn-primary" id="rfToggle">▶ スタート</button>
-              <button class="btn" id="rfMinus">−1分</button>
-              <button class="btn" id="rfPlus">＋1分</button>
+              <button class="btn" id="rfMinus" title="↓ キー">−1分</button>
+              <button class="btn" id="rfPlus" title="↑ キー">＋1分</button>
               <button class="btn btn-ghost" id="rfReset">↺</button>
             </div>
           </div>
@@ -582,6 +586,15 @@
     else if (e.key === " ") { e.preventDefault(); if (tab === "debate") { if (teamsUI.view === "timer") debate.toggle(); } else if (tab === "write") (wTimer.running ? wTimer.pause() : wTimer.start()); else if (tab === "reflect") rfTimer.toggle(); }
     else if (e.key === "ArrowRight" && tab === "debate" && teamsUI.view === "timer") debate.next();
     else if (e.key === "ArrowLeft" && tab === "debate" && teamsUI.view === "timer") debate.prev();
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      // 時間調整：↑ でのばす・↓ でちぢめる（ディベートは30秒、ライティングと振り返りは1分）
+      const up = e.key === "ArrowUp" ? 1 : -1;
+      if (tab === "debate" && teamsUI.view === "timer") debate.shift(30 * up);
+      else if (tab === "write") wShift(60 * up);
+      else if (tab === "reflect") rfTimer.shift(60 * up);
+      else return;
+      e.preventDefault();
+    }
   });
   $("#btnFull").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); });
 
@@ -676,6 +689,17 @@
     }
     return {
       set(sec) { clearInterval(iv); total = left = sec; running = false; onTick(left, total, false); },
+      // 時間調整：残り時間を sec 秒ふやす・へらす（動いたまま・止めたまま、どちらでもよい）。
+      // 全体の長さも同じだけ変えるので、進みのバーは今の位置から続く。へらすときは残りを min 秒より短くしない
+      adjust(sec, min = 30) {
+        if (running) left = Math.max(0, (endAt - Date.now()) / 1000);
+        const nl = sec < 0 ? Math.max(Math.min(left, min), left + sec) : left + sec;
+        total = Math.max(nl, total + (nl - left));
+        left = nl;
+        if (running) endAt = Date.now() + left * 1000;
+        onTick(left, total, running);
+        if (!running && sec > 0 && nl === sec) this.start(); // 時間切れの後に「＋」を押したら、そのまま続ける
+      },
       start() { if (running || left <= 0) return; running = true; endAt = Date.now() + left * 1000; clearInterval(iv); iv = setInterval(tick, 200); onTick(left, total, true); },
       pause() { if (!running) return; left = Math.max(0, (endAt - Date.now()) / 1000); running = false; clearInterval(iv); onTick(left, total, false); },
       toggle() { running ? this.pause() : this.start(); },
@@ -698,6 +722,7 @@
   /* ================= 2 ディベート ================= */
   const debate = (() => {
     const P = C.DEBATE_PHASES;
+    const secs = P.map((p) => p.sec); // 段階ごとの時間（始める前に「±30秒」で変えたら、ここも変わる。ページを開き直すと元に戻る）
     let i = 0, autoT = null;
     const timer = makeTimer((left, total, running) => {
       $("#dClock").textContent = fmt(left);
@@ -716,8 +741,20 @@
       $("#dPh").textContent = p.label;
       $("#dWho").textContent = p.who;
       refresh();
-      $("#phaseList").innerHTML = P.map((q, k) => `<li data-i="${k}" class="${k < i ? "done" : k === i ? "cur" : ""}"><span>${esc(q.label)}</span><span class="t">${fmt(q.sec)}</span></li>`).join("");
-      timer.set(p.sec);
+      timer.set(secs[i]);
+      renderList();
+    }
+    // 左の一覧。いまの段階は、時間を変えた後の長さを出す
+    function renderList() {
+      $("#phaseList").innerHTML = P.map((q, k) => `<li data-i="${k}" class="${k < i ? "done" : k === i ? "cur" : ""}"><span>${esc(q.label)}</span><span class="t">${fmt(k === i ? timer.total : secs[k])}</span></li>`).join("");
+    }
+    // 時間調整（30秒ずつ）。まだ始めていない段階なら、その段階の時間そのものを変える
+    function shift(sec) {
+      clearTimeout(autoT); // 時間切れの直後（自動で次へ進む前）に押したら、この段階を続ける
+      const fresh = !timer.running && timer.left === timer.total;
+      timer.adjust(sec, 10);
+      if (fresh) secs[i] = timer.total;
+      renderList();
     }
     // トピックが変わったとき：タイマーは止めずに、ヒントの文と3つの視点だけ入れ替える
     function refresh() {
@@ -734,8 +771,10 @@
     $("#dNext").onclick = () => go(i + 1);
     $("#dPrev").onclick = () => go(i - 1);
     $("#dReset").onclick = () => go(0);
+    $("#dMinus").onclick = () => shift(-30);
+    $("#dPlus").onclick = () => shift(30);
     go(0);
-    return { toggle: () => timer.toggle(), next: () => go(i + 1), prev: () => go(i - 1), refresh };
+    return { toggle: () => timer.toggle(), next: () => go(i + 1), prev: () => go(i - 1), shift, refresh };
   })();
 
   /* ================= 2 ディベート：チーム分け（座席表） ================= */
@@ -766,7 +805,7 @@
       $("#dTimer").classList.toggle("hidden", TM.view !== "timer");
       $("#dViewHint").textContent = TM.view === "teams"
         ? "欠席の席をタップしてから「チームを分ける」。生徒はタブレットの Step 2 で、自分の席をタップします。"
-        : "Space でスタート／一時停止、→ で次へ進みます。";
+        : "Space でスタート／一時停止、→ で次へ。−30秒・＋30秒（↓ ↑ キー）で、いまの段階の時間を変えられます。";
       render();
     }
     $("#dView").onclick = (e) => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); };
@@ -1070,22 +1109,33 @@
     if (wModePicked) return wMode;
     return D.lesson ? "post" : "pre";
   }
+  // 「提出しよう」を出すのは、終わりの何秒前か（config の HINT_MINUTE は、ふつうの長さのときの経過時間。
+  // 先生が「±1分」で時間を変えても、終わりまでの残りが同じになったときに出す）
+  const hintLeft = () => (W[wMode].min() - W[wMode].hint()) * 60;
+  // 始める前に「±1分」で変えた長さ（リセットしても、この長さに戻る。ページを開き直すと config の長さ）
+  const wPlan = {};
+  const wLen = () => wPlan[wMode] || W[wMode].min() * 60;
   const wTimer = makeTimer((left, total) => {
     $("#wClock").textContent = fmt(left);
     $("#wProg").style.width = total ? ((total - left) / total) * 100 + "%" : "0";
     const elapsed = total - left;
     const ban = $("#wBanner");
     if (left <= 0 && total) { ban.textContent = "Time's up! まだ提出していない人は、今すぐ提出しよう"; ban.classList.remove("hidden"); }
-    else if (elapsed >= W[wMode].hint() * 60) { ban.textContent = "Submit soon! 書き終わったら提出して、AI のコメントと問いかけを読もう"; ban.classList.remove("hidden"); }
+    else if (elapsed > 0 && left <= hintLeft()) { ban.textContent = "Submit soon! 書き終わったら提出して、AI のコメントと問いかけを読もう"; ban.classList.remove("hidden"); }
     else ban.classList.add("hidden");
   }, () => beep(4, 660));
+  function wShift(sec) {
+    const fresh = !wTimer.running && wTimer.left === wTimer.total;
+    wTimer.adjust(sec, 60);
+    if (fresh) wPlan[wMode] = wTimer.total;
+  }
   function setMode(m, byTeacher) {
     if (byTeacher) wModePicked = true;
     if (m === wMode && wTimer.total) { renderWriteHead(); return; }
     if (wTimer.running) { if (byTeacher) toast("タイマーを止めてから切り替えてください", true); return; }
     wMode = m;
     hintBeeped = false;
-    wTimer.set(W[m].min() * 60);
+    wTimer.set(wLen());
     renderWriteHead();
     renderWrite();
   }
@@ -1096,11 +1146,17 @@
     $("#wWho").innerHTML = W[wMode].who;
   }
   setMode("post", false);
-  setInterval(() => { if (wTimer.running && !hintBeeped && wTimer.total - wTimer.left >= W[wMode].hint() * 60) { hintBeeped = true; beep(2, 990); } }, 500);
+  setInterval(() => {
+    if (!wTimer.running) return;
+    if (wTimer.left > hintLeft()) hintBeeped = false; // 時間をのばしたら、もう一度鳴らせるように
+    else if (!hintBeeped) { hintBeeped = true; beep(2, 990); }
+  }, 500);
   $("#wMode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setMode(b.dataset.m, true); });
   $("#wStart").onclick = () => { actx || beep(0); wTimer.start(); }; // タイマーだけ。生徒画面は切り替えない
   $("#wPause").onclick = () => wTimer.pause();
-  $("#wReset").onclick = () => { hintBeeped = false; wTimer.set(W[wMode].min() * 60); };
+  $("#wReset").onclick = () => { hintBeeped = false; wTimer.set(wLen()); };
+  $("#wMinus").onclick = () => wShift(-60);
+  $("#wPlus").onclick = () => wShift(60);
   $("#wShowStance").onchange = () => renderWrite();
 
   function renderWrite() {
@@ -1246,12 +1302,12 @@
     const minutes = () => C.REFLECTION_MINUTES || 5;
     t.set(minutes() * 60);
     // 時間調整：残り時間を1分ずつ増減（止めたまま・動かしたまま、どちらでもよい）
-    const shift = (sec) => { const run = t.running; t.pause(); t.set(Math.max(30, t.left + sec)); if (run) t.start(); };
+    const shift = (sec) => t.adjust(sec, 30);
     $("#rfToggle").onclick = () => { actx || beep(0); t.toggle(); };
     $("#rfMinus").onclick = () => shift(-60);
     $("#rfPlus").onclick = () => shift(60);
     $("#rfReset").onclick = () => t.set(minutes() * 60);
-    return { toggle: () => t.toggle() };
+    return { toggle: () => t.toggle(), shift };
   })();
 
   /* ================= 準備タブのボタン ================= */
