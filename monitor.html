@@ -400,7 +400,7 @@
               <button class="btn btn-ghost" id="rfReset">↺</button>
             </div>
           </div>
-          <div class="wstats" style="margin-top:16px"><span>振り返りを書いた人 <b id="rfN">0</b> / <span id="rfD">0</span> 人</span></div>
+          <div class="wstats" style="margin-top:16px"><span>振り返りを書いた人 <b id="rfN">0</b> / <span id="rfD">0</span> 人</span><span>友達からのひとことをもらった人 <b id="pcN">0</b> 人</span></div>
         </div>
       </div>
     </section>
@@ -1292,6 +1292,8 @@
     const post = byRound("post");
     $("#rfN").textContent = post.filter((w) => w.reflection).length;
     $("#rfD").textContent = post.length;
+    // 友達からのひとことは、人数だけ（教室に映すので、一人ひとりのコメントは出さない。読むのは先生用の一覧）
+    $("#pcN").textContent = post.filter((w) => w.peer).length;
   }
   const rfTimer = (() => {
     const t = makeTimer((left, total, running) => {

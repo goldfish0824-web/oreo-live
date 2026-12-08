@@ -153,6 +153,15 @@
   .reflect ul { margin: 0 0 10px; padding-left: 1.2em; color: var(--ink-2); font-size: 14px; }
   .reflect textarea { font-size: 16px; line-height: 1.7; min-height: 150px; resize: vertical; }
   .reflect .row { margin-top: 8px; }
+  /* 友達からのひとこと（2026-12-08） */
+  .peer h2 { margin-bottom: 6px; }
+  .peer .peer-text { margin: 0; padding: 12px 14px; background: var(--cream, #fbf7ee); border-radius: 12px; font-size: 16px; line-height: 1.7; white-space: pre-wrap; }
+  .peer .row { margin-top: 10px; }
+  #peerDlg { background: #2a2c33; } /* 友達が書く間、後ろの AI のコメントや振り返りが読めないように */
+  .peer-box { width: min(640px, 100%); }
+  .peer-box .peer-en { margin: 0; padding: 12px 14px; background: var(--cream, #fbf7ee); border-radius: 12px; font-size: 17px; line-height: 1.8; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
+  .peer-box label { font-weight: 700; font-size: 14px; }
+  .peer-box textarea { font-size: 16px; line-height: 1.7; min-height: 110px; resize: vertical; }
 
   .overlay { position: fixed; inset: 0; background: rgba(21,23,30,0.9); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--cream); z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; padding: 20px; }
   .overlay .muted { color: rgba(251,247,238,0.65); }
@@ -289,6 +298,8 @@
       <div class="big">続きは本文を学習した後で</div>
       <p class="muted small" style="margin:6px 0 0">AI の問いかけを手がかりに、本文を読んでいこう。</p>
     </div>
+    <!-- 友達からのひとこと：タブレットを友達に渡して、友達が日本語で書く（授業の後の英文だけ） -->
+    <div data-peer></div>
     <div data-reflect></div>
     <!-- 授業の後：振り返りを保存したら出す -->
     <div class="card hidden" id="nextQ">
@@ -306,6 +317,20 @@
     <p class="small muted">最初にログインしたときと同じ名字（ひらがな）を、1回だけ入れてください。名字は、先生と参観の先生方が英文を読む画面に、組・番号といっしょに出ます（教室の画面には映らず、AI にも渡しません）。</p>
     <input id="inNameAgain" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例：やまだ" aria-label="名字（ひらがな）">
     <div class="row"><button class="btn btn-ghost" id="nameAgainLater">あとで</button><span class="spacer"></span><button class="btn btn-primary" id="nameAgainOk">OK</button></div>
+  </div>
+</div>
+
+<!-- 友達からのひとこと：友達が書く画面。持ち主の英文（もとの英文）と入力欄だけを出す（AI のコメント・添削・振り返りは見せない） -->
+<div id="peerDlg" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="peerTitle">
+  <div class="card dlg-box peer-box">
+    <h3 id="peerTitle">👥 友達の英文を読んで、ひとことコメント</h3>
+    <p class="peer-en en" id="peerEn"></p>
+    <label for="inPeerFrom">あなた（コメントを書く人）の番号（4けた）</label>
+    <input id="inPeerFrom" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例：2405">
+    <label for="inPeerText">日本語でひとこと</label>
+    <textarea id="inPeerText" rows="4" maxlength="300" placeholder="例：理由が2つあってわかりやすかった。〇〇の例をもっと知りたい。"></textarea>
+    <p class="small muted">いいところを1つと、もっと知りたいことを1つ書こう。コメントは、英文を書いた人と先生が読みます。</p>
+    <div class="row"><button class="btn btn-ghost" id="peerCancel">やめる</button><span class="spacer"></span><button class="btn btn-primary" id="peerSave">保存して返す</button></div>
   </div>
 </div>
 
@@ -628,6 +653,7 @@
       else if (st.view === "wait") { if (teamSig() !== st.teamSig) renderTeam(); }
       else if (st.view === "done") {
         if (fbSignature() !== st.fbSig) rerenderWritings();
+        if (peerSig() !== st.peerSig) renderPeer(st.doneRound);
         if (JSON.stringify(stampList()) !== st.stampSig) {
           const fresh = renderStamps();
           if (fresh.length) {
@@ -773,6 +799,7 @@
       : both ? "読む前に書いた英文と並べてみよう。考え方や表現は、どう変わったかな？ 最後に、下の振り返りを書こう。" : "AI からのコメントと問いかけを読もう。最後に、下の振り返りを書こう。";
     renderStamps();
     renderWritings($("#v-done [data-writings]"), round);
+    renderPeer(round);
     renderReflect($("#v-done [data-reflect]"));
   }
   // コメントが届いたときなどに、英文の部分だけを描き直す（振り返りの入力中の文字は消さない）
@@ -950,6 +977,59 @@
     btn.onclick = () => saveNow(false);
     ta.addEventListener("blur", () => saveNow(true)); // 保存し忘れても、欄から離れたときに保存する
   }
+
+  /* ---------- 友達からのひとこと（2026-12-08。先生の指示） ----------
+   * ライティングの後、時間があれば、となりや前後の人とタブレットを交換する。
+   * 持ち主が「友達にコメントを書いてもらう」を押してから渡すと、友達が英文を読んで日本語でひとこと書く。
+   * 書いた友達の番号も保存する（先生用の一覧・CSV にだけ出し、この画面には出さない）。参観者用ページには出さない */
+  const peerSig = () => JSON.stringify((st.mine && st.mine.post && st.mine.post.peer) || null);
+  function renderPeer(round) {
+    const target = $("#v-done [data-peer]");
+    const post = st.mine && st.mine.post;
+    st.peerSig = peerSig();
+    if (round !== "post" || !post) { target.innerHTML = ""; return; }
+    const p = post.peer;
+    target.innerHTML = `<div class="card peer">
+      <h2>👥 友達からのひとこと</h2>
+      ${p
+        ? `<p class="peer-text">${esc(p.text)}</p>`
+        : `<p class="muted" style="margin:0">時間があれば、となりや前後の人とタブレットを交換しよう。下のボタンを押してから友達に渡すと、友達があなたの英文を読んで、日本語でひとことコメントを書いてくれます。</p>`}
+      <div class="row"><span class="spacer"></span><button class="btn ${p ? "" : "btn-primary"}" data-peer-open>${p ? "もう一度書いてもらう" : "友達にコメントを書いてもらう"}</button></div>
+    </div>`;
+    target.querySelector("[data-peer-open]").onclick = openPeer;
+  }
+  function openPeer() {
+    const post = st.mine && st.mine.post;
+    if (!post) return;
+    $("#peerEn").textContent = post.body; // もとの英文（添削後ではなく、本人が書いたまま）
+    $("#inPeerFrom").value = "";
+    $("#inPeerText").value = (post.peer && post.peer.text) || "";
+    $("#peerDlg").classList.remove("hidden");
+    $("#inPeerFrom").focus();
+  }
+  const closePeer = () => $("#peerDlg").classList.add("hidden");
+  $("#peerCancel").onclick = closePeer;
+  $("#peerSave").onclick = async () => {
+    const text = $("#inPeerText").value.trim();
+    const ex = window.OREO_ID_OF(C.CLASSES[0], 5);
+    const from = window.OREO_PARSE_ID($("#inPeerFrom").value);
+    if (!from) return toast(`あなた（コメントを書く人）の4けたの番号を入れてください（例：${ex}）`, true);
+    if (from.cls === String(st.cls) && String(from.num) === String(parseInt(st.num, 10))) return toast("自分の英文にはコメントできません。友達に書いてもらおう", true);
+    if (!text) return toast("ひとことを書いてください", true);
+    const btn = $("#peerSave");
+    btn.disabled = true;
+    try {
+      const res = await API.peer({ s: st.s, cls: st.cls, num: st.num, text, fromCls: from.cls, fromNum: from.num, token: st.token });
+      if (st.mine.post) st.mine.post.peer = res.peer;
+      closePeer();
+      renderPeer(st.doneRound);
+      toast("コメントを保存しました。タブレットを持ち主に返してね");
+    } catch (e) {
+      if (!authLost(e)) toast(e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
 
   /* ---------- 自動ログイン ---------- */
   // ログインの印が残っていれば、そのまま入る（印が古い・先生がログインをやり直させたときは、ログイン画面に戻る）

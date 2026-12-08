@@ -54,6 +54,7 @@
     write: (p) => asStudent("/api/write", p),
     feedback: (p) => asStudent("/api/feedback", p, { timeout: 90000 }), // コメントが届かなかったときの頼み直し
     reflect: (p) => asStudent("/api/reflect", p),
+    peer: (p) => asStudent("/api/peer", p), // 友達からのひとこと（友達が、書いた生徒のタブレットで書く。fromCls・fromNum は書いた友達）
     seat: (p) => asStudent("/api/seat", p), // ディベートの席をタップ（force：ほかの人が選んだ席を取り直す）
     unlock: (s, key, cls, num) => http("/api/admin/unlock", { method: "POST", key, body: { s, cls, num } }),
     // dev = 参観者用ページ・先生用の一覧の端末の印（スタンプを受け取るときだけ）
@@ -180,11 +181,19 @@
     return { demo: true, comment, questions: qs, corrected: text, points: points.slice(0, 5), at: Date.now() };
   }
 
-  const strip = (w) => Object.assign({}, w, { reflection: w.round === "post" ? w.reflection || null : null });
+  const strip = (w, teacher) => {
+    const { peer, peerFrom, peerAt, ...o } = w;
+    o.reflection = w.round === "post" ? w.reflection || null : null;
+    if (teacher && w.round === "post") Object.assign(o, { peer: peer || null, peerFrom: peerFrom || null });
+    return o;
+  };
   const mineOf = (w) => {
     if (!w) return null;
     const o = { stance: w.stance, body: w.body, words: w.words, at: w.at, feedback: w.feedback || null };
-    if (w.round === "post") o.reflection = w.reflection || "";
+    if (w.round === "post") {
+      o.reflection = w.reflection || "";
+      o.peer = w.peer ? { text: w.peer, at: w.peerAt } : null; // 書いた友達の番号は生徒の画面に返さない
+    }
     return o;
   };
   const preOf = (db, se, st) => db.writings.find((x) => x.session === se.code && x.student === st && x.round === "pre");
@@ -361,6 +370,30 @@
       save(db);
       return { ok: true, reflection: text, at: w.upd };
     },
+    async peer(p) {
+      await wait(200);
+      const db = load();
+      const se = sess(db, p.s);
+      const st = studentId(p);
+      needLogin(db, se, st, p.token);
+      const w = db.writings.find((x) => x.session === se.code && x.student === st && x.round === "post");
+      if (!w) err("英文を提出してから、友達にコメントを書いてもらいましょう", 404);
+      const text = cleanBody(p.text).slice(0, 300);
+      let from = null;
+      if (text) {
+        const fn = parseInt(p.fromNum, 10);
+        if (!/^[A-Za-z0-9]{1,4}$/.test(String(p.fromCls ?? "")) || !(fn >= 1 && fn <= 99)) err("コメントを書いた人の番号（4けた）を入れてください");
+        from = `${p.fromCls}-${fn}`;
+        if (from === st) err("自分の英文にはコメントできません。友達に書いてもらいましょう");
+        if (!db.logins.some((x) => x.session === se.code && x.student === from)) err("その番号の生徒は、このコードでまだログインしていません。番号を確かめてください");
+      }
+      w.peer = text || null;
+      w.peerFrom = from;
+      w.peerAt = text ? Date.now() : null;
+      w.upd = Date.now();
+      save(db);
+      return { ok: true, peer: text ? { text, at: w.peerAt } : null };
+    },
     async live(s, key, since, dev) {
       await wait(80);
       const db = load();
@@ -373,7 +406,7 @@
         lesson: lessonOpen(se),
         topic: topicOf(se),
         votes: db.votes.filter((x) => x.session === se.code),
-        writings: db.writings.filter((x) => x.session === se.code && x.upd >= (since || 0)).map(strip),
+        writings: db.writings.filter((x) => x.session === se.code && x.upd >= (since || 0)).map((w) => strip(w, role === "teacher")),
         summary: se.summary || null,
         teams,
         members: db.members.filter((x) => x.session === se.code).map((m) => ({ student: m.student, ...(teamOf(teams, m.seat) || { seat: m.seat, grp: "", side: "" }) })),
@@ -547,8 +580,8 @@
       };
       const cols = (p) => [`${p}の立場`, `${p}の語数`, `${p}の英文`, `${p}のAIコメント`, `${p}のAIの問いかけ`, `${p}の添削後`, `${p}の和訳(AI)`, `${p}のフラグ`];
       const nameOf = (st) => (db.logins.find((x) => x.session === se.code && x.student === st) || {}).name || "";
-      const head = ["組-番号", "名字", "グループ", "ディベートの立場", ...cols("読む前"), "最初の考え(投票)", ...cols("授業後"), "振り返り", ...(C.STAMPS || []).map((x) => `スタンプ「${x.ja}」`), "スタンプを押した先生"];
-      const rows = [...people.values()].map((x) => [x.student, nameOf(x.student), x.grp, x.side, ...part(x.pre), x.vote, ...part(x.post), (x.post && x.post.reflection) || "", ...STAMP_IDS.map((k) => stampN(x.student, k)), whoText(x.student)].map(esc).join(","));
+      const head = ["組-番号", "名字", "グループ", "ディベートの立場", ...cols("読む前"), "最初の考え(投票)", ...cols("授業後"), "振り返り", "友達からのひとこと", "ひとことを書いた友達", ...(C.STAMPS || []).map((x) => `スタンプ「${x.ja}」`), "スタンプを押した先生"];
+      const rows = [...people.values()].map((x) => [x.student, nameOf(x.student), x.grp, x.side, ...part(x.pre), x.vote, ...part(x.post), (x.post && x.post.reflection) || "", (x.post && x.post.peer) || "", x.post && x.post.peer && x.post.peerFrom ? `${x.post.peerFrom}${nameOf(x.post.peerFrom) ? `（${nameOf(x.post.peerFrom)}）` : ""}` : "", ...STAMP_IDS.map((k) => stampN(x.student, k)), whoText(x.student)].map(esc).join(","));
       return new Blob(["﻿" + [head.map(esc).join(","), ...rows].join("\r\n")], { type: "text/csv" });
     },
     // モニターの見た目確認用：28人分のサンプル（本番のトピックは読む前と後、各 Part のディベートは1回だけ）を投入。
@@ -585,6 +618,14 @@
         return x;
       };
       const REFL = DEMO_REFLECTIONS[topic] || DEMO_REFLECTIONS.parts;
+      // 友達からのひとこと（デモ用のサンプル）
+      const PEER = [
+        "理由が2つあって、わかりやすかった。例をもう少し知りたい。",
+        "For example のあとの例が具体的でよかった。",
+        "最初と最後で意見がはっきりしていて、読みやすい。",
+        "自分とちがう意見だけど、なるほどと思った。どうしてそう思ったのか、もっと聞きたい。",
+        "たくさん書けていてすごい。むずかしい単語も使えている。",
+      ];
       for (const cls of ["4", "5", "6"]) {
         for (let num = 1; num <= 10 && n < 28; num++, n++) {
           const student = `${cls}-${num}`;
@@ -609,6 +650,12 @@
           const post = add({ student, grp, round: "post", stance, body: t[0], translation: t[1], at: base + 30 * 60000 + n * 20000 });
           if (n !== 25) post.feedback = demoFeedback(post, topic, pre); // 1人はコメントがまだ届いていない
           if (n % 3 !== 2) post.reflection = REFL[n % REFL.length];
+          if (n % 4 !== 3) {
+            const fromN = n % 2 ? n - 1 : n + 1; // となりの席の生徒が書いたことにする
+            post.peer = PEER[n % PEER.length];
+            post.peerFrom = `${cls}-${(fromN % 10) + 1}`;
+            post.peerAt = post.at + 5 * 60000;
+          }
           // 先生からのスタンプ（2人の先生が押したことにする。まだもらっていない生徒もいる）
           (C.STAMPS || []).forEach((x, k) => {
             if ((n + k) % 3 === 0) db.stamps.push({ session: se.code, student, dev: "demo-teacher-1", stamp: x.id, name: "山本", at: base + 38 * 60000 + n * 1000 + k });

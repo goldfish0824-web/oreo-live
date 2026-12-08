@@ -50,6 +50,10 @@
   .refl { background: #fff; border: 1.5px solid var(--cookie); border-radius: 14px; padding: 10px 14px; font-size: 14.5px; }
   .refl b { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 2px; }
   .refl p { margin: 0; white-space: pre-wrap; line-height: 1.65; }
+  /* 友達からのひとこと（先生用の一覧だけ。2026-12-08） */
+  .peerc { background: #fff; border: 1.5px dashed #8cc285; border-radius: 14px; padding: 10px 14px; font-size: 14.5px; }
+  .peerc b { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 2px; }
+  .peerc p { margin: 0; white-space: pre-wrap; line-height: 1.65; }
   del { color: var(--fix); background: var(--fix-soft); padding: 0 3px; border-radius: 4px; font-family: var(--font-en); }
   ins { color: var(--good); background: var(--good-soft); text-decoration: none; font-weight: 700; padding: 0 3px; border-radius: 4px; font-family: var(--font-en); }
   .growth { font-size: 13px; color: var(--good); font-weight: 800; }
@@ -367,6 +371,12 @@
     const showPre = T.PRE_WRITING || x.pre;
     const growth = both ? (() => { const d = (x.post.words || 0) - (x.pre.words || 0); return d ? `<span class="growth">${x.pre.words} → ${x.post.words} words（${d > 0 ? "+" : "−"}${Math.abs(d)}）</span>` : ""; })() : "";
     const refl = x.post && x.post.reflection ? `<div class="refl"><b>📝 振り返り（生徒が日本語で書いたもの）</b><p>${esc(x.post.reflection)}</p></div>` : "";
+    // 友達からのひとこと（書いた友達の番号と名字つき）。先生用の一覧だけに出す（Worker も教員キーのときだけ返す。参観者用ページには出さない）
+    const peer = S.role === "teacher" && x.post && x.post.peer ? (() => {
+      const [c, n] = String(x.post.peerFrom || "").split("-");
+      const from = c && n ? `${window.OREO_ID_OF(c, n)}${nameOf(x.post.peerFrom) ? ` ${nameOf(x.post.peerFrom)}` : ""} から` : "";
+      return `<div class="peerc"><b>👥 友達からのひとこと${from ? `（${esc(from)}）` : ""}</b><p>${esc(x.post.peer)}</p></div>`;
+    })() : "";
     // ディベートの班と立場（ディベートで担当した立場。英文の立場と違うこともある）
     const team = x.side
       ? `<span class="badge team-${x.side}" title="ディベートで担当した班と立場">G${esc(x.grp)}・${x.side === "yes" ? "Yes" : "No"}側</span>`
@@ -378,6 +388,7 @@
         ${column(x.post, "post", both)}
       </div>
       ${refl}
+      ${peer}
       <div class="stamps" data-stamps="${esc(x.student)}">${stampBar(x.student)}</div>
     </article>`;
   }
