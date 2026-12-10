@@ -28,7 +28,7 @@ window.OREO_CONFIG = {
   // どちらの流れを使うかはトピックの DEBATE で決める（"prep" なら DEBATE_PHASES_PREP、ほかは DEBATE_PHASES）。
   //
   // DEBATE_PHASES：合計10分。三浦孝先生の「マイクロ・ディベート」にならい、最初に立論メモを書いて相手チームと交換してから話す（2026-11-21）。
-  // 本番（refugees）と Part 1 はこの流れ。
+  // Part 1 はこの流れで行った（2026-12-10 からは Part 1 だけ）。
   DEBATE_PHASES: [
     { label: "① 立論メモを書く", who: "ペアで、3つの視点から理由を書く（1人の側は1人で）", sec: 120, memo: true },
     { label: "② 立論メモを交換", who: "相手チームのメモを読んで、反論の作戦を立てる", sec: 120, hint: "rebut" },
@@ -38,7 +38,7 @@ window.OREO_CONFIG = {
     { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
     { label: "⑦ フリートーク", who: "立場を離れて本音で。最後に1人1文ずつ（Honestly, I think ...）", sec: 120 },
   ],
-  // DEBATE_PHASES_PREP：合計11分30秒。「予想する → 聞く → 英語で確かめる」形（Part 2〜4 で使う。先生の指示。2026-12-10）。
+  // DEBATE_PHASES_PREP：合計11分30秒。「予想する → 聞く → 英語で確かめる」形（本番と Part 2〜4 で使う。先生の指示。2026-12-10）。
   // メモの交換をせず、最初に意見と相手の予想を考え、立論のすぐ後に聞いた側が英語で確かめ、作戦タイムで反論を決める。
   // 反論は少なくとも1つ、できれば2つ。フリートークの代わりに、1人1文の本音で終える。
   // hint: "check" の段階では、モニターに CHECK_HINT（トピックによらない確認の言い方）を出す
@@ -81,6 +81,7 @@ window.OREO_CONFIG = {
     refugees: {
       NAME: "本番（Lesson 8：難民の受け入れ）",
       PRE_WRITING: true, // 本文を読む前にも書く（読む前と授業の後の2回）
+      DEBATE: "prep", // 本番のディベートも Part 2〜4 と同じ流れ（DEBATE_PHASES_PREP。先生の指示。2026-12-10）
       TOPIC: "Should Japan accept more refugees?",
       TOPIC_JA: "日本はもっと難民を受け入れるべきか",
       TOPIC_SHORT_JA: "日本の難民受け入れ",
