@@ -38,23 +38,22 @@ window.OREO_CONFIG = {
     { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
     { label: "⑦ フリートーク", who: "立場を離れて本音で。最後に1人1文ずつ（Honestly, I think ...）", sec: 120 },
   ],
-  // DEBATE_PHASES_PREP：合計11分30秒。「予想する → 聞く → 英語で確かめる」形（本番と Part 2〜4 で使う。先生の指示。2026-12-10）。
-  // メモの交換をせず、最初に意見と相手の予想を考え、立論のすぐ後に聞いた側が英語で確かめ、作戦タイムで反論を決める。
+  // DEBATE_PHASES_PREP：合計11分30秒。「予想する → 聞く → 英語で聞く」形（本番と Part 2〜4 で使う。先生の指示。2026-12-10、12-11 に直した）。
+  // メモの交換をせず、最初に意見と相手の予想を考え、両方の立論を聞いた後の3分の「質問・作戦タイム」で、
+  // 相手に英語で質問し（英語だけ）、ペアで反論を決める（日本語でよい）。質問の数や順番は決めない（先生の判断。2026-12-11）。
   // 反論は少なくとも1つ、できれば2つ。フリートークの代わりに、1人1文の本音で終える。
-  // hint: "check" の段階では、モニターに CHECK_HINT（トピックによらない確認の言い方）を出す
+  // hint: "ask" の段階では、モニターに QUESTION_HINT（トピックによらない質問の言い方）を出す
   DEBATE_PHASES_PREP: [
     { label: "① 意見を考える", who: "ペアで、3つの視点から理由と例を考え、使う2つに★。時間があれば、相手の理由を予想して反論も考える（1人の側は1人で）", sec: 240, memo: true },
     { label: "② Yes側 立論", who: "A1。観点の言葉を先に、ゆっくり（No側は観点の番号とキーワードをメモ）", sec: 60, hint: "yes" },
-    { label: "③ 確認（No側）", who: "No側が英語で確かめ、Yes側が答える", sec: 30, hint: "check" },
-    { label: "④ No側 立論", who: "N1。観点の言葉を先に、ゆっくり（Yes側は観点の番号とキーワードをメモ）", sec: 60, hint: "no" },
-    { label: "⑤ 確認（Yes側）", who: "Yes側が英語で確かめ、No側が答える", sec: 30, hint: "check" },
-    { label: "⑥ 作戦タイム", who: "ペアで、どの理由に反論するかを決める（少なくとも1つ、できれば2つ。相談は日本語でよい）", sec: 120, hint: "rebut" },
-    { label: "⑦ No側 反論", who: "N2（No が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut" },
-    { label: "⑧ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut" },
-    { label: "⑨ 本音の1文", who: "立場を離れて、1人1文ずつ（Honestly, I think ...）", sec: 60 },
+    { label: "③ No側 立論", who: "N1。観点の言葉を先に、ゆっくり（Yes側は観点の番号とキーワードをメモ）", sec: 60, hint: "no" },
+    { label: "④ 質問・作戦タイム", who: "相手への質問は英語だけ。ペアで、どの理由に反論するかを決める（少なくとも1つ、できれば2つ。相談は日本語でよい）", sec: 180, hint: "ask" },
+    { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut" },
+    { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut" },
+    { label: "⑦ 本音の1文", who: "立場を離れて、1人1文ずつ（Honestly, I think ...）", sec: 60 },
   ],
-  // 確認の段階で使う言い方（生徒画面の「使える言い方」にも出す）
-  CHECK_HINT: "Your first reason is ..., right?  /  Sorry, what is your second reason?",
+  // 質問・作戦タイムで相手に聞く言い方（英語だけ。生徒画面の「使える言い方」にも出す）
+  QUESTION_HINT: "Your first reason is ..., right?  /  Sorry, what is your second reason?  /  Can you say that again?  /  Do you have an example?",
 
   // チーム分けの座席表（モニターの「2 ディベート」タブ →「チーム分け」）。行・列の最大と、新しく作るときの大きさ
   SEAT_MAX: 10,
@@ -74,7 +73,7 @@ window.OREO_CONFIG = {
    * キー（refugees / part1〜part4）は、worker/worker.js の TOPICS と必ずそろえる。
    * AI に渡すプロンプト（和訳・添削・まとめ）は Worker 側にあり、ここを直しても AI の動きは変わらない。
    * VIEWPOINTS は、ディベートの「① 立論メモを書く」（DEBATE: "prep" では「① 意見を考える」）で使う3つの視点（[英語, 日本語]）。資料2の立論メモの欄とそろえる。
-   * DEBATE: "prep" のトピックは、ディベートを DEBATE_PHASES_PREP の流れで進める（メモの交換なし、確認と作戦タイムあり）。 */
+   * DEBATE: "prep" のトピックは、ディベートを DEBATE_PHASES_PREP の流れで進める（メモの交換なし、質問・作戦タイムあり）。 */
   DEFAULT_TOPIC: "refugees",
   TOPICS: {
     // ---- 本番：Lesson 8「緒方貞子さんと難民支援」 ----
@@ -155,7 +154,7 @@ window.OREO_CONFIG = {
     part2: {
       NAME: "Part 2 のディベート（命とルール）",
       PRE_WRITING: false,
-      DEBATE: "prep", // ディベートは、意見と相手の予想を考え、立論の後に英語で確かめ、作戦タイムをとる流れ（DEBATE_PHASES_PREP。2026-12-10）
+      DEBATE: "prep", // ディベートは、意見と相手の予想を考え、両方の立論の後に質問・作戦タイムをとる流れ（DEBATE_PHASES_PREP。2026-12-10、12-11 に直した）
       TOPIC: "Is it OK to break the rules to save people's lives?",
       TOPIC_JA: "命を救うためなら、ルールを破ってもよいか",
       TOPIC_SHORT_JA: "命を救うためのルール破り",
@@ -280,7 +279,7 @@ window.OREO_TOPIC = function (id) {
   const C = window.OREO_CONFIG;
   return C.TOPICS[id] || C.TOPICS[C.DEFAULT_TOPIC];
 };
-// そのトピックのディベートの進め方（DEBATE: "prep" なら作戦タイムのある流れ）
+// そのトピックのディベートの進め方（DEBATE: "prep" なら質問・作戦タイムのある流れ）
 window.OREO_PHASES = function (T) {
   const C = window.OREO_CONFIG;
   return T && T.DEBATE === "prep" ? C.DEBATE_PHASES_PREP : C.DEBATE_PHASES;

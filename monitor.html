@@ -721,7 +721,7 @@
 
   /* ================= 2 ディベート ================= */
   const debate = (() => {
-    // 段階の並びはトピックで決まる（Part 2〜4 は確認と作戦タイムのある流れ。トピックが変わったら refresh で入れ替える）
+    // 段階の並びはトピックで決まる（Part 2〜4 と本番は質問・作戦タイムのある流れ。トピックが変わったら refresh で入れ替える）
     let P = window.OREO_PHASES(T);
     let secs = P.map((p) => p.sec); // 段階ごとの時間（始める前に「±30秒」で変えたら、ここも変わる。ページを開き直すと元に戻る）
     let i = 0, autoT = null;
@@ -734,7 +734,7 @@
       beep(3);
       if ($("#autoNext").checked && i < P.length - 1) { clearTimeout(autoT); autoT = setTimeout(() => { go(i + 1); timer.start(); }, 3000); }
     });
-    function hintOf(p) { return p.hint === "check" ? C.CHECK_HINT || "" : p.hint ? (T.DEBATE_HINTS || {})[p.hint] || "" : ""; }
+    function hintOf(p) { return p.hint === "ask" ? C.QUESTION_HINT || "" : p.hint ? (T.DEBATE_HINTS || {})[p.hint] || "" : ""; }
     function go(n) {
       clearTimeout(autoT);
       i = Math.max(0, Math.min(P.length - 1, n));

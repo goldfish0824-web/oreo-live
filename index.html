@@ -392,10 +392,10 @@
     $("#finalQ").textContent = T.FINAL_QUESTION;
     $("#finalQja").textContent = T.FINAL_QUESTION_JA;
     const H = T.DEBATE_HINTS || {};
-    $("#debateHints").innerHTML = [["Yes 側の立論", H.yes], ["No 側の立論", H.no], ...(T.DEBATE === "prep" ? [["確認", C.CHECK_HINT]] : []), ["反論", H.rebut]]
+    $("#debateHints").innerHTML = [["Yes 側の立論", H.yes], ["No 側の立論", H.no], ...(T.DEBATE === "prep" ? [["質問（英語で）", C.QUESTION_HINT]] : []), ["反論", H.rebut]]
       .filter(([, en]) => en).map(([ja, en]) => `<li>${esc(ja)}<b>${esc(en)}</b></li>`).join("");
     // ディベートの進め方（モニターのタイマーと同じ順番）と、立論メモの3つの視点（資料2のメモの欄と同じ）
-    // Part 2〜4 は、意見と相手の予想を考え、立論の後に確認と作戦タイムをとる流れ（config.js の DEBATE_PHASES_PREP）
+    // Part 2〜4 と本番は、意見と相手の予想を考え、両方の立論の後に質問・作戦タイムをとる流れ（config.js の DEBATE_PHASES_PREP）
     const phases = window.OREO_PHASES(T);
     const mins = (sec) => (sec % 60 ? `${Math.floor(sec / 60) ? Math.floor(sec / 60) + "分" : ""}${sec % 60}秒` : sec / 60 + "分");
     $("#debateFlowH").textContent = `進め方（${mins(phases.reduce((a, p) => a + p.sec, 0))}）`;
