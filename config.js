@@ -20,17 +20,31 @@ window.OREO_CONFIG = {
   // 書き出しの候補（生徒画面でタップすると入る。OREO の順に並べている）
   WRITE_CHIPS: ["First of all, ", "This is because ", "For example, ", "In addition, ", "However, ", "Therefore, "],
 
-  // ミニ・ディベートの進行（モニターのタイマー）。どのトピックでも共通で、合計10分。
-  // 三浦孝先生の「マイクロ・ディベート」にならい、最初に立論メモを書いて相手チームと交換してから話す（2026-11-21）。
+  // ミニ・ディベートの進行（モニターのタイマーと、生徒画面の「進め方」）。
   // 4人班が基本（Yes：A1・A2、No：N1・N2）。4人にならない班は3人にし、1人の側の生徒が立論と反論の2役をする。
   // Judge は置かない（全員が話す役を持つ。先生の判断。2026-11-20）
   // memo: true の段階では、モニターと生徒画面にトピックの「3つの視点」（VIEWPOINTS）を大きく出す。
   // hint はモニターに出す表現（トピックの DEBATE_HINTS のキー）
+  // どちらの流れを使うかはトピックの DEBATE で決める（"prep" なら DEBATE_PHASES_PREP、ほかは DEBATE_PHASES）。
+  //
+  // DEBATE_PHASES：合計10分。三浦孝先生の「マイクロ・ディベート」にならい、最初に立論メモを書いて相手チームと交換してから話す（2026-11-21）。
+  // 本番（refugees）と Part 1 はこの流れ。
   DEBATE_PHASES: [
     { label: "① 立論メモを書く", who: "ペアで、3つの視点から理由を書く（1人の側は1人で）", sec: 120, memo: true },
     { label: "② 立論メモを交換", who: "相手チームのメモを読んで、反論の作戦を立てる", sec: 120, hint: "rebut" },
     { label: "③ Yes側 立論", who: "A1", sec: 60, hint: "yes" },
     { label: "④ No側 立論", who: "N1", sec: 60, hint: "no" },
+    { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
+    { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
+    { label: "⑦ フリートーク", who: "立場を離れて本音で。最後に1人1文ずつ（Honestly, I think ...）", sec: 120 },
+  ],
+  // DEBATE_PHASES_PREP：合計13分。メモの交換をせず、最初の5分でじっくり意見を考え、立論を聞いた後に2分の作戦タイムをとる
+  // （Part 1 を2クラスで試した先生の案。2026-12-10。Part 2〜4 で使う）
+  DEBATE_PHASES_PREP: [
+    { label: "① 意見を考える", who: "ペアで、3つの視点から理由と例を考える。時間があれば、相手の理由を予想して反論も考える（1人の側は1人で）", sec: 300, memo: true },
+    { label: "② Yes側 立論", who: "A1（No側は、相手の理由をメモする）", sec: 60, hint: "yes" },
+    { label: "③ No側 立論", who: "N1（Yes側は、相手の理由をメモする）", sec: 60, hint: "no" },
+    { label: "④ 作戦タイム", who: "ペアで、相手の立論のどこに反論するかを決める（相談は日本語でよい）", sec: 120, hint: "rebut" },
     { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
     { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
     { label: "⑦ フリートーク", who: "立場を離れて本音で。最後に1人1文ずつ（Honestly, I think ...）", sec: 120 },
@@ -53,7 +67,8 @@ window.OREO_CONFIG = {
    * どのトピックを使うかはセッションごとに決まる（モニターの「準備」タブの「詳細設定」で切り替え）。
    * キー（refugees / part1〜part4）は、worker/worker.js の TOPICS と必ずそろえる。
    * AI に渡すプロンプト（和訳・添削・まとめ）は Worker 側にあり、ここを直しても AI の動きは変わらない。
-   * VIEWPOINTS は、ディベートの「① 立論メモを書く」で使う3つの視点（[英語, 日本語]）。資料2の立論メモの欄とそろえる。 */
+   * VIEWPOINTS は、ディベートの「① 立論メモを書く」（DEBATE: "prep" では「① 意見を考える」）で使う3つの視点（[英語, 日本語]）。資料2の立論メモの欄とそろえる。
+   * DEBATE: "prep" のトピックは、ディベートを DEBATE_PHASES_PREP の流れで進める（メモの交換なし、作戦タイムあり）。 */
   DEFAULT_TOPIC: "refugees",
   TOPICS: {
     // ---- 本番：Lesson 8「緒方貞子さんと難民支援」 ----
@@ -133,6 +148,7 @@ window.OREO_CONFIG = {
     part2: {
       NAME: "Part 2 のディベート（命とルール）",
       PRE_WRITING: false,
+      DEBATE: "prep", // ディベートは、最初の5分で意見を考え、立論の後に作戦タイムをとる流れ（DEBATE_PHASES_PREP。2026-12-10）
       TOPIC: "Is it OK to break the rules to save people's lives?",
       TOPIC_JA: "命を救うためなら、ルールを破ってもよいか",
       TOPIC_SHORT_JA: "命を救うためのルール破り",
@@ -167,6 +183,7 @@ window.OREO_CONFIG = {
     part3: {
       NAME: "Part 3 のディベート（難民が暮らす国）",
       PRE_WRITING: false,
+      DEBATE: "prep",
       TOPIC: "Should refugees live in a country near their home country?",
       TOPIC_JA: "難民は、自分の国に近い国で暮らすほうがよいか",
       TOPIC_SHORT_JA: "難民が暮らす国",
@@ -201,6 +218,7 @@ window.OREO_CONFIG = {
     part4: {
       NAME: "Part 4 のディベート（危険な場所での支援）",
       PRE_WRITING: false,
+      DEBATE: "prep",
       TOPIC: "Should aid workers stay in dangerous places to protect refugees?",
       TOPIC_JA: "支援する人は、危険があっても現場にとどまるべきか",
       TOPIC_SHORT_JA: "危険な場所にとどまる支援",
@@ -254,6 +272,11 @@ window.OREO_ID_OF = function (cls, num) {
 window.OREO_TOPIC = function (id) {
   const C = window.OREO_CONFIG;
   return C.TOPICS[id] || C.TOPICS[C.DEFAULT_TOPIC];
+};
+// そのトピックのディベートの進め方（DEBATE: "prep" なら作戦タイムのある流れ）
+window.OREO_PHASES = function (T) {
+  const C = window.OREO_CONFIG;
+  return T && T.DEBATE === "prep" ? C.DEBATE_PHASES_PREP : C.DEBATE_PHASES;
 };
 
 /* ---- チーム分け（座席表）：モニターと生徒画面で同じものを使う ----

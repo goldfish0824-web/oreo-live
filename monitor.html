@@ -721,8 +721,9 @@
 
   /* ================= 2 ディベート ================= */
   const debate = (() => {
-    const P = C.DEBATE_PHASES;
-    const secs = P.map((p) => p.sec); // 段階ごとの時間（始める前に「±30秒」で変えたら、ここも変わる。ページを開き直すと元に戻る）
+    // 段階の並びはトピックで決まる（Part 2〜4 は作戦タイムのある流れ。トピックが変わったら refresh で入れ替える）
+    let P = window.OREO_PHASES(T);
+    let secs = P.map((p) => p.sec); // 段階ごとの時間（始める前に「±30秒」で変えたら、ここも変わる。ページを開き直すと元に戻る）
     let i = 0, autoT = null;
     const timer = makeTimer((left, total, running) => {
       $("#dClock").textContent = fmt(left);
@@ -756,8 +757,11 @@
       if (fresh) secs[i] = timer.total;
       renderList();
     }
-    // トピックが変わったとき：タイマーは止めずに、ヒントの文と3つの視点だけ入れ替える
+    // トピックが変わったとき：段階の並びが同じなら、タイマーは止めずに、ヒントの文と3つの視点だけ入れ替える。
+    // 並びが変わったとき（作戦タイムのある流れとの切り替え）は、最初の段階に戻す
     function refresh() {
+      const np = window.OREO_PHASES(T);
+      if (np !== P) { P = np; secs = P.map((p) => p.sec); go(0); return; }
       const hint = hintOf(P[i]);
       $("#dHint").textContent = hint;
       $("#dHint").classList.toggle("hidden", !hint);

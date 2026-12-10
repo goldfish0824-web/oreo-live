@@ -241,7 +241,7 @@
     <div class="card wait-hero">
       <div class="big">Debate time!</div>
       <p>座席表で班を確かめたら、タブレットを置いてディベートに集中しよう。</p>
-      <h3 class="hero-h">進め方（10分）</h3>
+      <h3 class="hero-h" id="debateFlowH">進め方</h3>
       <ol class="debate-flow" id="debateFlow"></ol>
       <h3 class="hero-h">立論メモの3つの視点</h3>
       <ol class="debate-flow vp" id="debateVp"></ol>
@@ -395,7 +395,11 @@
     $("#debateHints").innerHTML = [["Yes 側の立論", H.yes], ["No 側の立論", H.no], ["反論", H.rebut]]
       .filter(([, en]) => en).map(([ja, en]) => `<li>${esc(ja)}<b>${esc(en)}</b></li>`).join("");
     // ディベートの進め方（モニターのタイマーと同じ順番）と、立論メモの3つの視点（資料2のメモの欄と同じ）
-    $("#debateFlow").innerHTML = C.DEBATE_PHASES.map((p) => `<li>${esc(p.label)}<span>${p.sec >= 60 ? Math.round(p.sec / 60) + "分" : p.sec + "秒"}</span></li>`).join("");
+    // Part 2〜4 は、最初に5分で意見を考え、立論の後に作戦タイムをとる流れ（config.js の DEBATE_PHASES_PREP）
+    const phases = window.OREO_PHASES(T);
+    const mins = (sec) => (sec % 60 ? `${Math.floor(sec / 60) ? Math.floor(sec / 60) + "分" : ""}${sec % 60}秒` : sec / 60 + "分");
+    $("#debateFlowH").textContent = `進め方（${mins(phases.reduce((a, p) => a + p.sec, 0))}）`;
+    $("#debateFlow").innerHTML = phases.map((p) => `<li>${esc(p.label)}<span>${mins(p.sec)}</span></li>`).join("");
     $("#debateVp").innerHTML = (T.VIEWPOINTS || []).map(([en, ja], k) => `<li><b>${k + 1}. ${esc(en)}</b>${esc(ja)}</li>`).join("");
     $("#debateVp").previousElementSibling.classList.toggle("hidden", !(T.VIEWPOINTS || []).length);
     $("#exprTitle").textContent = T.EXPRESSIONS_TITLE;
@@ -474,7 +478,7 @@
       const mates = Object.values(t.assign || {}).filter(([g, sd]) => String(g) === String(me.grp) && sd === me.side).length;
       const [a, b] = yes ? ["A1", "A2"] : ["N1", "N2"];
       const role = mates >= 2
-        ? `${side}側は2人。最初の立論メモは2人で書き、立論（${a}）と反論（${b}）を1人ずつ担当しよう。`
+        ? `${side}側は2人。${T.DEBATE === "prep" ? "最初の5分は2人で意見を考え" : "最初の立論メモは2人で書き"}、立論（${a}）と反論（${b}）を1人ずつ担当しよう。`
         : `${side}側はあなた1人。立論（${a}）と反論（${b}）の両方を担当します。`;
       $("#teamYou").innerHTML = `<span class="tag ${me.side}">G${esc(me.grp)}・${side}側</span>`
         + (mix ? `<p class="team-move">座席表の<b>色のついた席（G${esc(me.grp)} の場所）</b>へ移動しよう。</p>` : "")
