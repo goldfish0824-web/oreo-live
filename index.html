@@ -243,7 +243,7 @@
       <p>座席表で班を確かめたら、タブレットを置いてディベートに集中しよう。</p>
       <h3 class="hero-h" id="debateFlowH">進め方</h3>
       <ol class="debate-flow" id="debateFlow"></ol>
-      <h3 class="hero-h">立論メモの3つの視点</h3>
+      <h3 class="hero-h" id="debateVpH">立論メモの3つの視点</h3>
       <ol class="debate-flow vp" id="debateVp"></ol>
       <h3 class="hero-h">使える言い方</h3>
       <ul class="debate-hints" id="debateHints"></ul>
@@ -392,7 +392,7 @@
     $("#finalQ").textContent = T.FINAL_QUESTION;
     $("#finalQja").textContent = T.FINAL_QUESTION_JA;
     const H = T.DEBATE_HINTS || {};
-    $("#debateHints").innerHTML = [["Yes 側の立論", H.yes], ["No 側の立論", H.no], ...(T.DEBATE === "prep" ? [["質問（英語で）", C.QUESTION_HINT]] : []), ["反論", H.rebut]]
+    $("#debateHints").innerHTML = [["Yes 側の立論", H.yes], ["No 側の立論", H.no], ...(T.DEBATE === "prep" ? [["質問（英語で）", C.QUESTION_HINT], ["日本語で聞かれたら", "English, please!"]] : []), ["反論", H.rebut]]
       .filter(([, en]) => en).map(([ja, en]) => `<li>${esc(ja)}<b>${esc(en)}</b></li>`).join("");
     // ディベートの進め方（モニターのタイマーと同じ順番）と、立論メモの3つの視点（資料2のメモの欄と同じ）
     // Part 2〜4 と本番は、意見と相手の予想を考え、両方の立論の後に質問・作戦タイムをとる流れ（config.js の DEBATE_PHASES_PREP）
@@ -401,7 +401,9 @@
     $("#debateFlowH").textContent = `進め方（${mins(phases.reduce((a, p) => a + p.sec, 0))}）`;
     $("#debateFlow").innerHTML = phases.map((p) => `<li>${esc(p.label)}<span>${mins(p.sec)}</span></li>`).join("");
     $("#debateVp").innerHTML = (T.VIEWPOINTS || []).map(([en, ja], k) => `<li><b>${k + 1}. ${esc(en)}</b>${esc(ja)}</li>`).join("");
-    $("#debateVp").previousElementSibling.classList.toggle("hidden", !(T.VIEWPOINTS || []).length);
+    // 予想する流れ（prep）では、3つの視点は理由を考えるときのヒント（立論メモには理由を2つだけ書く。2026-12-13）
+    $("#debateVpH").textContent = T.DEBATE === "prep" ? "考えるヒント（3つの視点。ほかの理由でもよい）" : "立論メモの3つの視点";
+    $("#debateVpH").classList.toggle("hidden", !(T.VIEWPOINTS || []).length);
     $("#exprTitle").textContent = T.EXPRESSIONS_TITLE;
     $("#exprGrid").innerHTML = T.EXPRESSIONS.map(([en, ja]) => `<span class="en">${esc(en)}</span><span class="muted">${esc(ja)}</span>`).join("");
     // 書きかけの文章は消さず、書き出しの候補と立場のボタンだけを入れ替える

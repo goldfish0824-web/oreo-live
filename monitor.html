@@ -91,6 +91,7 @@
   .timer-card .vp { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 1100px; margin: 4px auto 0; padding: 0; text-align: left; }
   .timer-card .vp li { background: rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 16px; }
   .timer-card .vp b { display: block; font-family: var(--font-en); font-weight: 900; color: var(--pop); font-size: clamp(20px, 2.2vw, 34px); line-height: 1.2; }
+  .timer-card .vp-cap { margin: 6px auto 0; color: rgba(251,247,238,0.82); font-weight: 800; font-size: clamp(15px, 1.4vw, 22px); }
   .timer-card .vp span { color: rgba(251,247,238,0.82); font-size: clamp(15px, 1.4vw, 22px); font-weight: 700; }
 
   /* チーム分け */
@@ -312,6 +313,7 @@
           <div class="clock huge" id="dClock">0:00</div>
           <div class="prog"><div id="dProg"></div></div>
           <div class="hint hidden" id="dHint"></div>
+          <p class="vp-cap hidden" id="dVpCap">考えるヒント（ほかの理由でもよい）</p>
           <ol class="vp hidden" id="dVp"></ol>
           <div class="timer-ctrl" style="margin-top:20px">
             <button class="btn" id="dPrev">◀ 前へ</button>
@@ -769,6 +771,8 @@
       const vp = P[i].memo ? T.VIEWPOINTS || [] : [];
       $("#dVp").innerHTML = vp.map(([en, ja], k) => `<li><b>${k + 1}. ${esc(en)}</b><span>${esc(ja)}</span></li>`).join("");
       $("#dVp").classList.toggle("hidden", !vp.length);
+      // 予想する流れ（prep）では、3つの視点は「考えるヒント」（理由は2つだけ書く。2026-12-13）
+      $("#dVpCap").classList.toggle("hidden", !vp.length || T.DEBATE !== "prep");
     }
     $("#phaseList").addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) go(+li.dataset.i); });
     $("#dToggle").onclick = () => { actx || beep(0); timer.toggle(); };
