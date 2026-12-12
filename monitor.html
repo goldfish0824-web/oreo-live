@@ -1041,7 +1041,7 @@
       $("#tShowRow").classList.toggle("hidden", !mix);
       $$("#tShow button").forEach((b) => b.classList.toggle("on", b.dataset.s === (spotsView ? "spots" : "seats")));
       $("#tShowHint").textContent = spotsView
-        ? "教室に映して「自分の班の場所へ移動しよう」と伝えます。タブレットにも、自分の班の場所が色で出ます。"
+        ? "教室に映して「自分の班の場所の、自分の側（Yes / No）の席へ移動しよう」と伝えます。タブレットにも、自分の班の場所と、自分が座る席が色で出ます。"
         : "生徒が自分の席をタップしたら（✓）、「集まる場所」に切り替えて移動させます。";
       $("#tSplit").disabled = !t || !!editing;
       $("#tSplit").textContent = split ? "チームを分け直す" : "チームを分ける";
@@ -1073,12 +1073,12 @@
         $("#tInfo").innerHTML = `出席 <b>${p.length}</b>人（欠席 ${t.absent.length}）<span class="muted">　— 欠席の席をタップしてから「チームを分ける」を押します</span>`;
       }
       if (spotsView) {
-        // 集まる場所：班ごとの場所に大きく G番号を出す（となりの班と見分けやすいよう、色を交互にする）
-        const spotOf = SEAT.spotOf(t);
+        // 集まる場所：班ごとの場所に大きく G番号と、その席に座る側（Yes / No）を出す（となりの班と見分けやすいよう、色を交互にする）
+        const spotSide = SEAT.spotSides(t);
         $("#tGrid").innerHTML = SEAT.html(t.rows, t.cols, (id) => {
           if (!t.seats.includes(id)) return null;
-          const g = spotOf[id];
-          if (g) return { cls: `spot${g % 2 ? "" : " alt"}`, html: `<b>G${g}</b>` };
+          const x = spotSide[id];
+          if (x) return { cls: `spot${x[0] % 2 ? "" : " alt"}`, html: `<b>G${x[0]}</b><small>${x[1] === "yes" ? "Yes" : "No"}</small>` };
           return t.absent.includes(id) ? { cls: "absent", html: "" } : { cls: "", html: "" };
         });
         return;

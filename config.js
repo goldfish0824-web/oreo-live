@@ -408,4 +408,33 @@ window.OREO_SEAT = {
     Object.entries((t && t.spots) || {}).forEach(([g, list]) => (list || []).forEach((id) => (out[id] = g)));
     return out;
   },
+  // 集まる場所の席ごとに、Yes 側と No 側のどちらが座るかを決める（2026-12-12。先生の指示。G番号だけだと、班の場所のどこに座るかわからないため）。
+  // その班の Yes の人数だけ Yes の席にし、同じ側の2人がとなり（前後か左右）になる分け方の中で、Yes がなるべく前になるものを選ぶ
+  // （4人班は前の2席が Yes・後ろの2席が No）。チーム分けの保存形式は変えず、画面で毎回同じように計算する。
+  // 戻り値：{ 席: [班, "yes"|"no"] }
+  spotSides(t) {
+    const S = window.OREO_SEAT;
+    const out = {};
+    if (!t || !t.spots) return out;
+    const yes = {}, all = {};
+    Object.values(t.assign || {}).forEach(([g, sd]) => { all[g] = (all[g] || 0) + 1; if (sd === "yes") yes[g] = (yes[g] || 0) + 1; });
+    for (const [g, list] of Object.entries(t.spots)) {
+      const seats = (list || []).slice().sort((a, b) => { const p = S.rc(a), q = S.rc(b); return p[0] - q[0] || p[1] - q[1]; });
+      const n = seats.length;
+      if (!n) continue;
+      const k = Math.min(n, Math.round((n * (yes[g] || 0)) / Math.max(1, all[g] || n)));
+      // 同じ側どうしがとなりでない組の数（大きく減点）→ Yes の席の行の合計（前ほどよい）→ 列の合計、の順で選ぶ
+      const far = (ids) => { let c = 0; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const [a, b] = S.rc(ids[i]), [c2, d] = S.rc(ids[j]); if (Math.abs(a - c2) + Math.abs(b - d) > 1) c++; } return c; };
+      let best = null;
+      for (let mask = 0; mask < 1 << n; mask++) {
+        const ys = seats.filter((_, i) => mask & (1 << i));
+        if (ys.length !== k) continue;
+        const ns = seats.filter((_, i) => !(mask & (1 << i)));
+        const score = 1000 * (far(ys) + far(ns)) + 10 * ys.reduce((s, id) => s + S.rc(id)[0], 0) + ys.reduce((s, id) => s + S.rc(id)[1], 0);
+        if (!best || score < best.score) best = { score, ys: new Set(ys) };
+      }
+      seats.forEach((id) => (out[id] = [g, best && best.ys.has(id) ? "yes" : "no"]));
+    }
+    return out;
+  },
 };

@@ -481,7 +481,7 @@
         ? `${side}側は2人。${T.DEBATE === "prep" ? `最初の${Math.round(window.OREO_PHASES(T)[0].sec / 60)}分は2人で意見を考え` : "最初の立論メモは2人で書き"}、立論（${a}）と反論（${b}）を1人ずつ担当しよう。`
         : `${side}側はあなた1人。立論（${a}）と反論（${b}）の両方を担当します。`;
       $("#teamYou").innerHTML = `<span class="tag ${me.side}">G${esc(me.grp)}・${side}側</span>`
-        + (mix ? `<p class="team-move">座席表の<b>色のついた席（G${esc(me.grp)} の場所）</b>へ移動しよう。</p>` : "")
+        + (mix ? `<p class="team-move">座席表の <b>G${esc(me.grp)}・${side}</b> の席（色のついた席）へ移動しよう。同じ班の${yes ? "No" : "Yes"}の席には、相手の側が座ります。</p>` : "")
         + `<p>${esc(role)}<small>「${esc(yes ? T.YES_JA : T.NO_JA)}」の立場で話します（あなたの本当の意見とちがってもOK）。</small></p>`;
     }
     $("#teamYou").classList.toggle("hidden", !me);
@@ -489,16 +489,21 @@
     $("#seatHint").textContent = mix
       ? (me ? "席がちがっていたら、移動する前の自分の席をタップし直そう。" : "上が黒板（前）です。移動する前の、いま座っている席をタップしてください。")
       : (me ? "席がちがっていたら、自分の席をタップし直そう。" : "上が黒板（前）です。いま座っている席をタップしてください。");
-    const mySpot = mix && me ? new Set(t.spots[me.grp] || []) : new Set();
+    // 自分の班の集まる場所は、席ごとに Yes か No かを出す（自分の側の席は立場の色、相手の側の席は黄色）
+    const spotSide = mix && me ? SEAT.spotSides(t) : {};
+    const inMySpot = (id) => spotSide[id] && String(spotSide[id][0]) === String(me.grp);
     $("#seatGrid").innerHTML = SEAT.html(t.rows, t.cols, (id) => {
       if (!t.seats.includes(id)) return null;
       const x = t.assign[id];
       if (me && me.seat === id && x) {
-        return mix
-          ? { cls: `${x[1]} me`, html: "<small>いまの席</small>" }
-          : { cls: `${x[1]} me`, html: `<b>G${x[0]}</b><small>${x[1] === "yes" ? "Yes" : "No"}</small>` };
+        // バラバラのときの「いまの席」は色をつけない（色のついた席＝移動する先、と見分けられるように）
+        if (mix && !inMySpot(id)) return { cls: "me", html: "<small>いまの席</small>" };
+        if (!mix) return { cls: `${x[1]} me`, html: `<b>G${x[0]}</b><small>${x[1] === "yes" ? "Yes" : "No"}</small>` };
       }
-      if (mySpot.has(id)) return { cls: "spot", html: `<b>G${esc(me.grp)}</b>` };
+      if (inMySpot(id)) {
+        const sd = spotSide[id][1], here = me.seat === id ? "（いまの席）" : "";
+        return { cls: (sd === me.side ? sd : "spot") + (here ? " me" : ""), html: `<b>G${esc(me.grp)}</b><small>${sd === "yes" ? "Yes" : "No"}${here}</small>` };
+      }
       if (!x) return { cls: "absent", html: "" };
       return { cls: "", html: "" };
     });
