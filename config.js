@@ -15,6 +15,8 @@ window.OREO_CONFIG = {
   PRE_SUBMIT_HINT_MINUTE: 8, // この時点でモニターに「提出しよう」を表示（「±1分」で時間を変えたときは、終わりまでの残りが同じ（10−8＝2分）になったときに出す）
   WRITING_MINUTES: 12, // 研究授業のライティング（ディベートの後）
   SUBMIT_HINT_MINUTE: 9,
+  // 書いている途中の英文を、生徒の画面が何秒ごとに送るか（変わったときだけ）。参観者用ページ・先生用の一覧に「書いている途中」と出る（2026-12-14）
+  DRAFT_SECONDS: 30,
   REFLECTION_MINUTES: 5, // 振り返り（モニターの「5 振り返り」タブのタイマー。時間調整を兼ねる）
 
   // 書き出しの候補（生徒画面でタップすると入る。OREO の順に並べている）
@@ -88,6 +90,10 @@ window.OREO_CONFIG = {
       NAME: "本番（Lesson 8：難民の受け入れ）",
       PRE_WRITING: true, // 本文を読む前にも書く（読む前と授業の後の2回）
       DEBATE: "prep", // 本番のディベートも Part 2〜4 と同じ流れ（DEBATE_PHASES_PREP。先生の指示。2026-12-10）
+      // 研究授業ではディベートの前に投票しない（先生の指示。2026-12-14。前と後で Yes/No はあまり変わらないため。
+      // 比べるのは、Lesson に入る前に書いた英文の立場）。生徒画面は Step 1 がディベート、Step 2 が英文になり、
+      // 教員用ページの「最初の考え」タブには、読む前の英文の Yes / No / Not sure の数を出す
+      VOTE: false,
       TOPIC: "Should Japan accept more refugees?",
       TOPIC_JA: "日本はもっと難民を受け入れるべきか",
       TOPIC_SHORT_JA: "日本の難民受け入れ",
@@ -104,6 +110,13 @@ window.OREO_CONFIG = {
       QUOTE: "“Human life first.” — Ogata Sadako",
       FINAL_QUESTION: "Accepting refugees is one way to save lives.\nWhat else can Japan — and you — do to put “human life first”?",
       FINAL_QUESTION_JA: "受け入れることは命を救う方法の一つ。では「人命第一」のために、日本や私たちにできることは、ほかに何があるだろう？",
+      // 最後の問いを3つ出す（先生の指示。2026-12-14。一つの答えから新しい問いが生まれることを伝えるため）。
+      // あれば FINAL_QUESTION より優先する。[英語, 日本語]。どちらの立場の生徒も考えられる問いにする
+      FINAL_QUESTIONS: [
+        ["If Japan accepts more refugees, what support will they need for language, jobs, and housing?", "受け入れを増やすなら、言葉・仕事・住まいで、どんな支えが必要だろう？"],
+        ["Besides accepting refugees, what else can Japan — and each of us — do?", "受け入れ以外に、日本や私たち一人ひとりにできることは？"],
+        ["If Ms. Ogata heard our debate today, what would she say to us?", "緒方貞子さんなら、今日の私たちの議論を聞いて、何と言うだろう？"],
+      ],
       // 授業の後の振り返り（日本語）。生徒画面とモニターの「5 振り返り」タブに出す
       REFLECTION: {
         PROMPT: "本文を読む前に書いた英文と、今日の英文を読み比べよう。自分の考えや英語は、どう変わった？（変わらなかったことも書いてよい）",

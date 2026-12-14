@@ -174,6 +174,12 @@
   .final .quote { display: inline-block; font-family: var(--font-en); font-weight: 700; font-size: clamp(18px, 1.8vw, 28px); color: var(--cream); background: var(--cookie); padding: 6px 22px; border-radius: 999px; letter-spacing: 0.04em; }
   .final .q { font-family: var(--font-en); font-weight: 900; color: var(--ink); letter-spacing: -0.02em; font-size: clamp(32px, 4.4vw, 70px); line-height: 1.25; white-space: pre-line; margin: 28px 0; }
   .final .ja { font-size: clamp(18px, 1.9vw, 30px); color: var(--ink-2); max-width: 1100px; margin: 0 auto; }
+  /* 最後の問いを3つ出すとき（FINAL_QUESTIONS。2026-12-14） */
+  .final .fq { list-style: none; counter-reset: fq; max-width: 1280px; margin: 26px auto 0; padding: 0; display: grid; gap: clamp(14px, 2.4vh, 28px); text-align: left; }
+  .final .fq li { counter-increment: fq; display: grid; grid-template-columns: clamp(26px, 2.8vw, 46px) 1fr; gap: 4px 16px; align-items: baseline; }
+  .final .fq li::before { content: counter(fq); grid-row: span 2; text-align: center; font-family: var(--font-en); font-weight: 900; font-size: clamp(30px, 3.4vw, 54px); color: var(--cookie); line-height: 1; }
+  .final .fq .en { font-family: var(--font-en); font-weight: 900; color: var(--ink); letter-spacing: -0.01em; font-size: clamp(22px, 2.5vw, 40px); line-height: 1.25; }
+  .final .fq .jp { font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-2); }
 
   .empty { color: var(--ink-3); font-size: 18px; padding: 30px 0; text-align: center; }
   @media (max-width: 860px) {
@@ -249,14 +255,14 @@
     <!-- 1 最初の考え -->
     <section class="pane hidden" data-pane="vote">
       <div class="lesson-warn hidden" data-lesson-warn>生徒画面は、まだ「本文を読む前」のままです。下の「研究授業を始める」を押すと、生徒が投票から順に進めるようになります。</div>
-      <p class="ttl">Step 1 — What do you think now?</p>
+      <p class="ttl" id="voteTtl">Step 1 — What do you think now?</p>
       <p class="topic-big" data-topic></p>
       <p class="topic-ja" data-topic-ja></p>
       <div class="vote-layout">
         <div class="vote-qr"><div id="qrVote"></div><div class="muted">コード</div><div class="code-big" data-code></div></div>
         <div>
           <div class="hbars" id="voteBars"></div>
-          <p class="muted" style="margin-top:16px">回答 <b id="voteN" class="en">0</b> 人（匿名で集計しています）</p>
+          <p class="muted" style="margin-top:16px" id="voteNote">回答 <b id="voteN" class="en">0</b> 人（匿名で集計しています）</p>
         </div>
       </div>
     </section>
@@ -413,6 +419,7 @@
         <div class="quote" id="finalQuote"></div>
         <p class="q" id="finalQ"></p>
         <p class="ja" id="finalQja"></p>
+        <ol class="fq hidden" id="finalList"></ol>
       </div>
     </section>
   </div>
@@ -424,7 +431,7 @@
     <button class="btn btn-sm hidden" id="btnBackPre" title="間違えて開いたとき用">読む前に戻す</button>
     <span class="spacer"></span>
     <span class="stat" id="fPreWrap">読む前 <b id="fPre">0</b></span>
-    <span class="stat">投票 <b id="fVotes">0</b></span>
+    <span class="stat" id="fVotesWrap">投票 <b id="fVotes">0</b></span>
     <span class="stat"><span id="fPostLbl">授業の後</span> <b id="fPost">0</b></span>
     <span class="stat">振り返り <b id="fRf">0</b></span>
     <span class="stat" id="fConn"></span>
@@ -476,6 +483,17 @@
     $$("[data-topic-ja]").forEach((e) => (e.textContent = T.TOPIC_JA));
     $("#finalQ").textContent = T.FINAL_QUESTION;
     $("#finalQja").textContent = T.FINAL_QUESTION_JA;
+    // 問いが3つあるトピック（研究授業。2026-12-14）は、番号つきで並べる
+    const fqs = T.FINAL_QUESTIONS || [];
+    $("#finalList").innerHTML = fqs.map(([en, ja]) => `<li><span class="en">${esc(en)}</span><span class="jp">${esc(ja)}</span></li>`).join("");
+    $("#finalList").classList.toggle("hidden", !fqs.length);
+    $("#finalQ").classList.toggle("hidden", !!fqs.length);
+    $("#finalQja").classList.toggle("hidden", !!fqs.length);
+    // 投票しないトピック（研究授業。2026-12-14）：「最初の考え」タブに、Lesson に入る前に書いた英文の立場を出す
+    const noVote = T.VOTE === false;
+    $("#voteTtl").textContent = noVote ? "Before the lesson — What did you think?" : "Step 1 — What do you think now?";
+    $("#voteNote").innerHTML = noVote ? `Lesson に入る前に英文を書いた人 <b id="voteN" class="en">0</b> 人（その英文で選んだ立場）` : `回答 <b id="voteN" class="en">0</b> 人（匿名で集計しています）`;
+    $$("[data-lesson-warn]").forEach((e) => (e.textContent = `生徒画面は、まだ「本文を読む前」のままです。下の「研究授業を始める」を押すと、生徒が${noVote ? "ディベート" : "投票"}から順に進めるようになります。`));
     $("#finalQuote").textContent = T.QUOTE || "";
     $("#finalQuote").classList.toggle("hidden", !T.QUOTE);
     const R = T.REFLECTION || { PROMPT: "", HINTS: [] };
@@ -611,11 +629,11 @@
       if (!wModePicked && !wTimer.running) setMode(wModeAuto(), false);
       renderFooter();
       renderActive();
-      toast(D.lesson ? "研究授業の部を開きました。生徒は投票から順に進めます" : "本文を読む前に戻しました");
+      toast(D.lesson ? `研究授業の部を開きました。生徒は${T.VOTE === false ? "ディベート" : "投票"}から順に進めます` : "本文を読む前に戻しました");
     } catch (e) { toast(e.message, true); }
   }
   $("#btnLesson").addEventListener("click", () => {
-    if (confirm("研究授業の部を開きます（1回だけ押します）。\n\n・生徒画面は「最初の考え（投票）」から、生徒が自分で順に進めるようになります。\n・本文を読む前の英文は、もう書けなくなります。\n\n開きますか？")) setPhase("lesson");
+    if (confirm(`研究授業の部を開きます（1回だけ押します）。\n\n・生徒画面は「${T.VOTE === false ? "ディベート" : "最初の考え（投票）"}」から、生徒が自分で順に進めるようになります。\n・本文を読む前の英文は、もう書けなくなります。\n\n開きますか？`)) setPhase("lesson");
   });
   $("#btnBackPre").addEventListener("click", () => {
     if (confirm("本文を読む前に戻します（間違えて開いたとき用）。\n\n・投票や英文は消えません。\n・授業の後の英文をまだ出していない生徒は、「本文を読む前」の画面に戻ります。\n\n戻しますか？")) setPhase("pre");
@@ -656,6 +674,7 @@
     $("#fPre").textContent = pre;
     $("#fPreWrap").classList.toggle("hidden", !T.PRE_WRITING && !pre);
     $("#fVotes").textContent = D.votes.length;
+    $("#fVotesWrap").classList.toggle("hidden", T.VOTE === false && !D.votes.length); // 研究授業では投票しない（2026-12-14）
     $("#fPost").textContent = byRound("post").length;
     $("#fPostLbl").textContent = T.PRE_WRITING ? "授業の後" : "提出";
     $("#fRf").textContent = byRound("post").filter((w) => w.reflection).length;
@@ -677,8 +696,10 @@
       <div class="num">${c[k] || 0}</div></div>`).join("");
   }
   function renderVote() {
-    $("#voteBars").innerHTML = hbars(counts(D.votes, "stance"), ["yes", "no", "unsure"]);
-    $("#voteN").textContent = D.votes.length;
+    // 投票しないトピックでは、Lesson に入る前に書いた英文の立場を数える
+    const list = T.VOTE === false ? byRound("pre") : D.votes;
+    $("#voteBars").innerHTML = hbars(counts(list, "stance"), ["yes", "no", "unsure"]);
+    $("#voteN").textContent = list.length;
   }
 
   /* ================= タイマー ================= */
@@ -1172,12 +1193,12 @@
     const post = wMode === "post";
     // 選んだライティングと、生徒画面の状態が合わないとき（生徒が書けない）だけ知らせる
     const warn = !T.PRE_WRITING || !D.loaded ? ""
-      : post && !D.lesson ? "生徒画面は、まだ「本文を読む前」のままです。下の「研究授業を始める」を押すと、生徒が投票から順に進めるようになります。"
+      : post && !D.lesson ? `生徒画面は、まだ「本文を読む前」のままです。下の「研究授業を始める」を押すと、生徒が${T.VOTE === false ? "ディベート" : "投票"}から順に進めるようになります。`
       : !post && D.lesson ? "研究授業の部を開いているので、本文を読む前の英文はもう書けません。" : "";
     $("#wWarn").textContent = warn;
     $("#wWarn").classList.toggle("hidden", !warn);
-    // 授業の後：分母は今日の投票者と提出者。読む前：ログインだけの人は数えられないので、提出数だけ
-    const students = new Set([...(post ? D.votes.map((v) => v.student) : []), ...list.map((w) => w.student)]);
+    // 授業の後：分母は今日の投票者（投票しないトピックでは、ディベートで席をタップした人）と提出者。読む前：ログインだけの人は数えられないので、提出数だけ
+    const students = new Set([...(post ? D.votes.map((v) => v.student) : []), ...(post ? D.members.map((m) => m.student) : []), ...list.map((w) => w.student)]);
     $("#wN").textContent = list.length;
     $("#wD").textContent = students.size;
     $("#wDwrap").classList.toggle("hidden", !post);
@@ -1241,11 +1262,11 @@
         <div class="flow-wrap">
           <div class="legend"><span><i style="background:var(--yes)"></i>Yes</span><span><i style="background:var(--no)"></i>No</span><span><i style="background:var(--unsure)"></i>Not sure</span></div>
           ${hasPre ? `<div class="flow-row"><div class="lbl">本文を読む前 <span class="muted small">（${pre.length}人）</span></div><div class="bar">${stack(counts(pre, "stance"), ["yes", "no", "unsure"])}</div></div>` : ""}
-          <div class="flow-row"><div class="lbl">${hasPre ? "今日の最初（本文を読んだ後）" : "授業の最初"} <span class="muted small">（${D.votes.length}人）</span></div><div class="bar">${stack(counts(D.votes, "stance"), ["yes", "no", "unsure"])}</div></div>
+          ${D.votes.length || T.VOTE !== false ? `<div class="flow-row"><div class="lbl">${hasPre ? "今日の最初（本文を読んだ後）" : "授業の最初"} <span class="muted small">（${D.votes.length}人）</span></div><div class="bar">${stack(counts(D.votes, "stance"), ["yes", "no", "unsure"])}</div></div>` : ""}
           <div class="flow-row"><div class="lbl">ディベートの後（ライティング） <span class="muted small">（${post.length}人）</span></div><div class="bar">${stack(counts(post, "stance"), ["yes", "no"])}</div></div>
           <div><div class="ttl">${hasPre ? "本文を読む前から" : ""}考えが変わった人 <span class="huge" style="font-size:44px;color:var(--ink)">${changed}</span> 人　／　Not sure から決めた人 <span class="huge" style="font-size:44px;color:var(--ink)">${decided}</span> 人</div>
           <div class="flow-chips">${chip("yes>no", "Yes → No")}${chip("no>yes", "No → Yes")}${chip("unsure>yes", "Not sure → Yes")}${chip("unsure>no", "Not sure → No")}</div>
-          ${hasPre ? `<div class="flow-sub">今日の授業（ディベート）の中で考えが動いた人：${todayChanged} 人</div>` : ""}</div>
+          ${hasPre && D.votes.length ? `<div class="flow-sub">今日の授業（ディベート）の中で考えが動いた人：${todayChanged} 人</div>` : ""}</div>
         </div>` : `<div class="empty">まだデータがありません</div>`;
     }
 

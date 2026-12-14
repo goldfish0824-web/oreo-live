@@ -224,7 +224,7 @@
 
   <!-- ディベート -->
   <section id="v-wait" class="stack hidden">
-    <p class="step">Step 2：ミニ・ディベート</p>
+    <p class="step" id="debateStep">Step 2：ミニ・ディベート</p>
     <!-- チーム：先生がモニターでチームを分けたら、自分の席をタップする -->
     <div class="card stack team-card">
       <h2 id="teamTitle">あなたのチーム</h2>
@@ -271,7 +271,7 @@
       <div class="chips" id="chips"></div>
       <textarea id="ta" rows="12" spellcheck="false" autocapitalize="sentences" placeholder="Write in English."></textarea>
       <p class="tip">💡 <b>O</b>pinion（意見）→ <b>R</b>eason（理由）→ <b>E</b>xample（具体例）→ <b>O</b>pinion（まとめ）の順に書くと伝わりやすくなります。この形にそろえなくても大丈夫。思いついたことを、どんどん書こう。</p>
-      <p class="tip">📣 提出すると、AI からコメントと問いかけが届きます。英文は先生方（参観の先生を含む）も読みます。名前は表示されません。</p>
+      <p class="tip">📣 提出すると、AI からコメントと問いかけが届きます。英文は、書いている途中から先生方（参観の先生を含む）も読みます（教室の画面には映りません）。</p>
     </div>
     <details class="expr" id="exprBox">
       <summary id="exprTitle"></summary>
@@ -306,6 +306,7 @@
       <h2>Next question</h2>
       <p class="en" id="finalQ" style="font-size:19px;font-weight:700;white-space:pre-line;margin:0"></p>
       <p class="muted" id="finalQja"></p>
+      <ol class="q-list hidden" id="finalList" style="margin:0"></ol>
     </div>
   </section>
 </main>
@@ -391,6 +392,14 @@
     $$("[data-no-ja]").forEach((e) => (e.textContent = T.NO_JA));
     $("#finalQ").textContent = T.FINAL_QUESTION;
     $("#finalQja").textContent = T.FINAL_QUESTION_JA;
+    // 問いが3つあるトピック（研究授業。2026-12-14）
+    const fqs = T.FINAL_QUESTIONS || [];
+    $("#finalList").innerHTML = fqs.map(([en, ja]) => `<li><span class="q-en">${esc(en)}</span><span class="q-ja">${esc(ja)}</span></li>`).join("");
+    $("#finalList").classList.toggle("hidden", !fqs.length);
+    $("#finalQ").classList.toggle("hidden", !!fqs.length);
+    $("#finalQja").classList.toggle("hidden", !!fqs.length);
+    // 投票しないトピック（研究授業。2026-12-14）は、ディベートが Step 1、英文が Step 2
+    $("#debateStep").textContent = `Step ${T.VOTE === false ? 1 : 2}：ミニ・ディベート`;
     const H = T.DEBATE_HINTS || {};
     $("#debateHints").innerHTML = [["Yes 側の立論", H.yes], ["No 側の立論", H.no], ...(T.DEBATE === "prep" ? [["質問（英語で）", C.QUESTION_HINT], ["日本語で聞かれたら", "English, please!"]] : []), ["反論", H.rebut]]
       .filter(([, en]) => en).map(([ja, en]) => `<li>${esc(ja)}<b>${esc(en)}</b></li>`).join("");
@@ -454,7 +463,8 @@
     }
     const step = getStep();
     if (step === "write") { setupWrite("post"); return show("write"); }
-    if (step === "debate" && mine.vote) { renderTeam(); return show("wait"); }
+    // 投票しないトピック（研究授業。2026-12-14）は、ディベートから始まる
+    if ((step === "debate" && mine.vote) || T.VOTE === false) { renderTeam(); return show("wait"); }
     $$("#voteBtns button").forEach((b) => b.classList.toggle("on", mine.vote === b.dataset.v));
     $("#voteMsg").textContent = mine.vote ? "送信しました（選び直すこともできます）。ディベートが始まったら「次へ」を押そう。" : "";
     $("#btnToDebate").disabled = !mine.vote;
@@ -705,7 +715,7 @@
     st.round = round;
     $("#ta").dataset.sid = sid();
     const pre = round === "pre";
-    $("#writeStep").textContent = pre ? "本文を読む前に：今の考えを英語で書こう" : "Step 3：ディベートを踏まえて、今の考えを英語で書こう";
+    $("#writeStep").textContent = pre ? "本文を読む前に：今の考えを英語で書こう" : `Step ${T.VOTE === false ? 2 : 3}：ディベートを踏まえて、今の考えを英語で書こう`;
     $("#writeLead").textContent = pre
       ? "まだ習っていないので、正解はありません。今の考えを、思いつくだけ英語で書こう。わからない単語は日本語のままでも大丈夫。"
       : "ディベートで出た理由や具体例も使ってみよう。たくさん書けたら、それだけ考えが伝わります。";
@@ -752,6 +762,23 @@
     return n;
   }
   function saveDraft() { if (st.cls && st.round) store.set(draftKey(st.round), { stance: st.stance, body: $("#ta").value }); }
+  // 書いている途中の英文を、30秒ごとに（変わったときだけ）送る（2026-12-14。先生の指示）。参観の先生方が、
+  // 書いている途中から読めるように（参観者用ページ・先生用の一覧だけ。教室の画面と AI には出さない）。
+  // 送れなくても、書くのには関係ない（書きかけはこの端末にも残っている）
+  let draftSent = "", draftBusy = false;
+  async function pushDraft() {
+    if (draftBusy || st.view !== "write" || !st.round || !st.token) return;
+    const body = $("#ta").value;
+    const sig = JSON.stringify([sid(), st.round, st.stance, body]);
+    if (sig === draftSent) return;
+    if (!body.trim() && !draftSent) return; // まだ何も書いていない
+    draftBusy = true;
+    try {
+      await API.draft({ s: st.s, cls: st.cls, num: st.num, round: st.round, stance: st.stance, body, token: st.token });
+      draftSent = sig;
+    } catch (e) { authLost(e); } finally { draftBusy = false; }
+  }
+  setInterval(pushDraft, (C.DRAFT_SECONDS || 30) * 1000);
 
   // 提出は1回だけなので、2回押して確定する
   let armTimer = null;

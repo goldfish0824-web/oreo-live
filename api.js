@@ -52,6 +52,7 @@
     state: (s, cls, num, token) => http("/api/state" + q({ s, cls, num }), { key: token }),
     vote: (p) => asStudent("/api/vote", p),
     write: (p) => asStudent("/api/write", p),
+    draft: (p) => asStudent("/api/draft", p), // 書いている途中の英文（30秒ごと。参観者用ページ・先生用の一覧だけに出る。2026-12-14）
     feedback: (p) => asStudent("/api/feedback", p, { timeout: 90000 }), // コメントが届かなかったときの頼み直し
     reflect: (p) => asStudent("/api/reflect", p),
     peer: (p) => asStudent("/api/peer", p), // 友達からのひとこと（友達が、書いた生徒のタブレットで書く。fromCls・fromNum は書いた友達）
@@ -86,6 +87,7 @@
     db.logins = db.logins || [];
     db.members = db.members || []; // ディベートの席（生徒がタップ）
     db.stamps = db.stamps || []; // 先生からのスタンプ
+    db.drafts = db.drafts || []; // 書いている途中の英文（2026-12-14）
     db.seatmaps = db.seatmaps || []; // 座席表（クラスごと。セッションをまたぐ）
     return db;
   };
@@ -330,6 +332,7 @@
       const id = ++db.seq;
       const team = teamOf(splitOf(se), seatOf(db, se, st)); // ディベートの班は、生徒が選んだ席から
       db.writings.push({ id, session: se.code, student: st, grp: team ? team.grp : String(p.grp || ""), round, stance: p.stance, body, words: w, translation: DEMO_TR, flag: "ok", feedback: null, reflection: null, at, upd: at });
+      db.drafts = db.drafts.filter((x) => !(x.session === se.code && x.student === st && x.round === round)); // 書いている途中の英文は、提出したら消す
       save(db);
       // 本番と同じく、コメント・問いかけ・添削は少し後に届く
       setTimeout(() => {
@@ -341,6 +344,26 @@
         save(d);
       }, 3000);
       return { ok: true, round, stance: p.stance, words: w, at };
+    },
+    // 書いている途中の英文（Worker と同じ動き）。今は書けない方の英文と、提出した後は保存しない。空なら消す
+    async draft(p) {
+      await wait(60);
+      const db = load();
+      const se = sess(db, p.s);
+      const open = lessonOpen(se);
+      const round = p.round || (open ? "post" : "pre");
+      if (round !== "pre" && round !== "post") err("どちらの英文かが正しくありません");
+      const st = studentId(p);
+      needLogin(db, se, st, p.token);
+      if ((round === "post") !== open) return { ok: true, saved: false };
+      const same = (x) => x.session === se.code && x.student === st && x.round === round;
+      const body = cleanBody(p.body);
+      db.drafts = db.drafts.filter((x) => !same(x));
+      if (!body || db.writings.some(same)) { save(db); return { ok: true, saved: false }; }
+      const at = Date.now();
+      db.drafts.push({ session: se.code, student: st, round, stance: STANCES[round].includes(p.stance) ? p.stance : "", body, words: words(body), at });
+      save(db);
+      return { ok: true, saved: true, at };
     },
     async feedback(p) {
       await wait(1500);
@@ -417,6 +440,8 @@
         out.stamps = Object.fromEntries([...new Set(list.map((x) => x.student))].map((st) => [st, stampsOut(list.filter((x) => x.student === st), dev)]));
         // 生徒の名字は、参観者用ページ・先生用の一覧（dev を送ってくる画面）にだけ返す
         out.names = Object.fromEntries(db.logins.filter((x) => x.session === se.code && x.name).map((x) => [x.student, x.name]));
+        // 書いている途中の英文も、参観者用ページ・先生用の一覧にだけ返す
+        out.drafts = db.drafts.filter((x) => x.session === se.code).sort((a, b) => a.at - b.at).map(({ student, round, stance, body, words: w, at }) => ({ student, round, stance, body, words: w, at }));
       }
       return out;
     },
@@ -541,6 +566,7 @@
       db.logins = db.logins.filter((x) => x.session !== se.code);
       db.members = db.members.filter((x) => x.session !== se.code);
       db.stamps = db.stamps.filter((x) => x.session !== se.code);
+      db.drafts = db.drafts.filter((x) => x.session !== se.code);
       se.phase = "pre";
       se.summary = null;
       se.teams = null;
@@ -599,6 +625,7 @@
       db.writings = db.writings.filter((x) => x.session !== se.code);
       db.members = db.members.filter((x) => x.session !== se.code);
       db.stamps = db.stamps.filter((x) => x.session !== se.code);
+      db.drafts = db.drafts.filter((x) => x.session !== se.code);
       // サンプルの生徒にもログイン（名字つき）を入れる。この名字で生徒画面にも入れる
       db.logins = db.logins.filter((x) => x.session !== se.code);
       const DEMO_NAMES = ["あおき", "いしかわ", "うえだ", "えんどう", "おおた", "かとう", "きむら", "くどう", "こばやし", "さいとう", "しみず", "すずき", "せきぐち", "たかはし",
@@ -643,8 +670,15 @@
             pre = add({ student, grp, round: "pre", stance: ps, body: t[0], translation: t[1], at: base - 20 * 86400000 + n * 30000 });
             pre.feedback = demoFeedback(pre, topic, null);
           }
-          db.votes.push({ session: se.code, student, grp: "", stance: first });
-          if (n >= 26) continue; // 2人はまだ書いていない
+          if (window.OREO_TOPIC(topic).VOTE !== false) db.votes.push({ session: se.code, student, grp: "", stance: first }); // 研究授業では投票しない（2026-12-14）
+          if (n >= 26) {
+            // 2人はまだ書いている途中（参観者用ページに「書いている途中」と出る）
+            const ds = first === "unsure" ? "" : first;
+            const t = S.post[ds || "yes"][n % S.post[ds || "yes"].length][0].split(" ");
+            const body = t.slice(0, Math.ceil(t.length * (n === 26 ? 0.6 : 0.3))).join(" ");
+            db.drafts.push({ session: se.code, student, round: "post", stance: ds, body, words: words(body), at: Date.now() - (n - 25) * 40000 });
+            continue;
+          }
           const stance = n % 10 === 3 ? (first === "yes" ? "no" : "yes") : first === "unsure" ? (n % 2 ? "yes" : "no") : first;
           const t = S.post[stance][n % S.post[stance].length];
           const post = add({ student, grp, round: "post", stance, body: t[0], translation: t[1], at: base + 30 * 60000 + n * 20000 });
