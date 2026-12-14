@@ -1318,6 +1318,7 @@
 
   /* ================= 5 振り返り（時間調整を兼ねる） ================= */
   function renderReflectTab() {
+    rfTimer.fit();
     const post = byRound("post");
     $("#rfN").textContent = post.filter((w) => w.reflection).length;
     $("#rfD").textContent = post.length;
@@ -1330,15 +1331,18 @@
       $("#rfProg").style.width = total ? ((total - left) / total) * 100 + "%" : "0";
       $("#rfToggle").textContent = running ? "一時停止" : "▶ スタート";
     }, () => beep(3));
-    const minutes = () => C.REFLECTION_MINUTES || 5;
+    const minutes = () => (T && T.REFLECTION_MINUTES) || C.REFLECTION_MINUTES || 5; // トピックごとに変えられる（研究授業は3分）
     t.set(minutes() * 60);
     // 時間調整：残り時間を1分ずつ増減（止めたまま・動かしたまま、どちらでもよい）
-    const shift = (sec) => t.adjust(sec, 30);
-    $("#rfToggle").onclick = () => { actx || beep(0); t.toggle(); };
+    let touched = false; // 先生が一度でも動かしたり、時間を変えたりしたら、トピックの長さにそろえ直さない
+    const shift = (sec) => { touched = true; t.adjust(sec, 30); };
+    $("#rfToggle").onclick = () => { touched = true; actx || beep(0); t.toggle(); };
     $("#rfMinus").onclick = () => shift(-60);
     $("#rfPlus").onclick = () => shift(60);
-    $("#rfReset").onclick = () => t.set(minutes() * 60);
-    return { toggle: () => t.toggle(), shift };
+    $("#rfReset").onclick = () => { touched = false; t.set(minutes() * 60); };
+    // トピックが決まった後で、まだ動かしていなければ、そのトピックの長さにそろえる
+    const fit = () => { if (!touched && !t.running && t.total !== minutes() * 60) t.set(minutes() * 60); };
+    return { toggle: () => { touched = true; t.toggle(); }, shift, fit };
   })();
 
   /* ================= 準備タブのボタン ================= */
