@@ -94,8 +94,8 @@ window.OREO_CONFIG = {
       // 比べるのは、Lesson に入る前に書いた英文の立場）。生徒画面は Step 1 がディベート、Step 2 が英文になり、
       // 教員用ページの「最初の考え」タブには、読む前の英文の Yes / No / Not sure の数を出す
       VOTE: false,
-      // 振り返りのタイマー（研究授業は、友達からのひとこと（3分）の後に3分。2026-12-14。ほかのトピックは REFLECTION_MINUTES）
-      REFLECTION_MINUTES: 3,
+      // 振り返りのタイマー（研究授業は4分。友達からのひとことは、時間があれば振り返りの前に。2026-12-14。ほかのトピックは REFLECTION_MINUTES）
+      REFLECTION_MINUTES: 4,
       TOPIC: "Should Japan accept more refugees?",
       TOPIC_JA: "日本はもっと難民を受け入れるべきか",
       TOPIC_SHORT_JA: "日本の難民受け入れ",
