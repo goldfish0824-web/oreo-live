@@ -68,6 +68,11 @@ window.OREO_CONFIG = {
     { id: "clear", icon: "💬", ja: "伝わる英語！", en: "Clear English!" },
     { id: "reasons", icon: "💡", ja: "理由がいいね", en: "Good reasons!" },
     { id: "growth", icon: "🌱", ja: "成長が感じられます", en: "Great progress!", lines: ["成長が", "感じられます"] },
+    // 2026-12-14 に2つ足した（先生の指示。参観者用ページのスタンプの欄に、あと2つ入るため）。
+    // チャレンジ：新しい語や表現に挑戦した・前より長く書こうとした（英語が苦手な生徒にも届くように）。
+    // 相手の意見：ディベートで聞いた相手の理由にふれて書いている（Some people say ..., but ... など）
+    { id: "challenge", icon: "🔥", ja: "チャレンジがいいね", en: "Great try!", lines: ["チャレンジが", "いいね"] },
+    { id: "sides", icon: "🤝", ja: "相手の意見もふまえている", en: "Both sides!", lines: ["相手の意見も", "ふまえている"] },
   ],
 
   /* トピックごとの文言。

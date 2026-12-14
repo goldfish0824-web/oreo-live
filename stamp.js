@@ -13,7 +13,7 @@
  */
 (function () {
   const C = window.OREO_CONFIG || {};
-  const INK = { clear: "#cf3b28", reasons: "#6a3fbd", growth: "#17844c" };
+  const INK = { clear: "#cf3b28", reasons: "#6a3fbd", growth: "#17844c", challenge: "#c27406", sides: "#1f5fae" }; // 朱・紫・緑・山吹・藍
   const GHOST = "#aaa596";
 
   // 絵（インク1色。中心 0,0 の ±17 くらいに収める）
@@ -34,6 +34,16 @@
       '<path d="M0 1 C-3 -8 -11 -10 -16 -7 C-13 0 -6 3 0 1 Z"/>' +
       '<path d="M0 -3 C3 -13 11 -16 16 -13 C14 -5 7 -1 0 -3 Z"/>' +
       '<path d="M-11 14 H11" fill="none" stroke-width="2.6" stroke-linecap="round"/>',
+    // ほのお（チャレンジがいいね。2026-12-14）
+    challenge:
+      '<path d="M0 -17 C4 -10 12 -5 12 4 A12 12 0 0 1 -12 4 C-12 -2 -8 -6 -6 -11 C-5 -6 -3 -4 -1 -3 C1 -8 0 -13 0 -17 Z" fill="none" stroke-width="3.2" stroke-linejoin="round"/>' +
+      '<path d="M0 -1 C2.5 2.5 4.5 5 4.5 7.5 A4.5 4.5 0 0 1 -4.5 7.5 C-4.5 5 -2.5 2.5 0 -1 Z"/>',
+    // 向かい合う2人と、行き来する矢印（相手の意見もふまえている。2026-12-14）
+    sides:
+      '<circle cx="-10" cy="-3" r="4.6"/><circle cx="10" cy="-3" r="4.6"/>' +
+      '<path d="M-18 14 A8 8.5 0 0 1 -2 14 Z M2 14 A8 8.5 0 0 1 18 14 Z"/>' +
+      '<path d="M-6 -15 H6 M3 -18 L6 -15 L3 -12 M6 -10 H-6" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M-3 -13 L-6 -10 L-3 -7" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   };
 
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
