@@ -552,6 +552,7 @@
         after: roundOut("post", "after"),
         shift: before && after ? text.shift : "",
         common_ground: after ? text.common : "",
+        en: after ? text.en || "" : "", // 先生が読み上げる英語のまとめ（2026-12-16）
         count: { before, after },
         at: Date.now(),
       };
@@ -822,6 +823,7 @@
       },
       shift: "読む前は「かわいそう」「なんとなく不安」など気持ちの理由が多く見られました。授業の後は、本文の数字（187人など）や緒方さんの言葉を根拠にした理由が増え、英文も長くなっています。",
       common: "どちらの立場も、難民の命を大切にしたいこと、受け入れるなら十分な支援が必要だと考えている点は同じです。",
+      en: "Many of you on the Yes side said Japan is a rich country, so it should help. Many of you on the No side worried that Japan is not ready yet. Before reading, many reasons were feelings. Today, you used facts from the text. But both sides want to save lives and give good support.",
     },
     part1: {
       after: {
@@ -830,6 +832,7 @@
       },
       shift: "",
       common: "どちらの立場も、困っている人を助けたい気持ちと、日本の暮らしも大切だという考えは同じです。",
+      en: "The Yes side said we should help people in trouble. The No side said Japan has its own problems first. Both sides want to help people, and both care about life in Japan.",
     },
     part2: {
       after: {
@@ -838,6 +841,7 @@
       },
       shift: "",
       common: "どちらの立場も、命を大切にしたいことと、ルールには人を守る意味があることは同じです。",
+      en: "The Yes side said a life is the most important thing. The No side said rules protect many people. Both sides think life is important, and rules are there to protect people.",
     },
     part3: {
       after: {
@@ -846,6 +850,7 @@
       },
       shift: "",
       common: "どちらの立場も、難民が安全に暮らし、いつか故郷に帰れることを願っています。",
+      en: "The Yes side said refugees can go home easily from a nearby country. The No side said safety is the most important. Both sides hope refugees can live safely and go home someday.",
     },
     part4: {
       after: {
@@ -854,6 +859,7 @@
       },
       shift: "",
       common: "どちらの立場も、難民の命と支援する人の命の両方を大切にしたいと考えています。",
+      en: "The Yes side said aid workers should not leave refugees alone. The No side said aid workers have families, too. Both sides want to protect refugees and aid workers.",
     },
   };
 

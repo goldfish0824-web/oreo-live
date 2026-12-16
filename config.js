@@ -32,13 +32,13 @@ window.OREO_CONFIG = {
   // DEBATE_PHASES：合計10分。三浦孝先生の「マイクロ・ディベート」にならい、最初に立論メモを書いて相手チームと交換してから話す（2026-11-21）。
   // Part 1 はこの流れで行った（2026-12-10 からは Part 1 だけ）。
   DEBATE_PHASES: [
-    { label: "① 立論メモを書く", who: "ペアで、3つの視点から理由を書く（1人の側は1人で）", sec: 120, memo: true },
-    { label: "② 立論メモを交換", who: "相手チームのメモを読んで、反論の作戦を立てる", sec: 120, hint: "rebut" },
-    { label: "③ Yes側 立論", who: "A1", sec: 60, hint: "yes" },
-    { label: "④ No側 立論", who: "N1", sec: 60, hint: "no" },
-    { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
-    { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）", sec: 60, hint: "rebut" },
-    { label: "⑦ フリートーク", who: "立場を離れて本音で。最後に1人1文ずつ（Honestly, I think ...）", sec: 120 },
+    { label: "① 立論メモを書く", who: "ペアで、3つの視点から理由を書く（1人の側は1人で）", sec: 120, memo: true, say: "Write your memo with your partner. You have {time}." },
+    { label: "② 立論メモを交換", who: "相手チームのメモを読んで、反論の作戦を立てる", sec: 120, hint: "rebut", say: "Exchange memos. Read the other team's memo, and plan your rebuttal." },
+    { label: "③ Yes側 立論", who: "A1", sec: 60, hint: "yes", say: "Yes side, constructive speech. {time}. Ready, go!" },
+    { label: "④ No側 立論", who: "N1", sec: 60, hint: "no", say: "No side, constructive speech. {time}. Ready, go!" },
+    { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）", sec: 60, hint: "rebut", say: "No side, rebuttal. {time}. Ready, go!" },
+    { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）", sec: 60, hint: "rebut", say: "Yes side, rebuttal. {time}. Ready, go!" },
+    { label: "⑦ フリートーク", who: "立場を離れて本音で。最後に1人1文ずつ（Honestly, I think ...）", sec: 120, say: "Free talk! Talk honestly. At the end, say one sentence each." },
   ],
   // DEBATE_PHASES_PREP：合計11分30秒。「予想する → 聞く → 英語で聞く」形（本番と Part 2〜4 で使う。先生の指示。2026-12-10、12-11 に直した）。
   // メモの交換をせず、最初に意見と相手の予想を考え、両方の立論を聞いた後の3分の「質問・作戦タイム」で、
@@ -48,16 +48,42 @@ window.OREO_CONFIG = {
   // 立論は理由のキーワードを先に言う。質問は立論メモの④で選んで埋めておき、日本語で聞かれたら答える側は English, please!
   // hint: "ask" の段階では、モニターに QUESTION_HINT（トピックによらない質問の言い方）を出す
   DEBATE_PHASES_PREP: [
-    { label: "① 意見を考える", who: "ペアで、理由を2つ（キーワードと例）考える。3つの視点はヒント。時間があれば、相手の理由を予想して反論も考える（1人の側は1人で）", sec: 240, memo: true },
-    { label: "② Yes側 立論", who: "A1。理由のキーワードを先に、ゆっくり、2回（No側はキーワードと例をメモ。聞き取れなければ？）", sec: 60, hint: "yes" },
-    { label: "③ No側 立論", who: "N1。理由のキーワードを先に、ゆっくり、2回（Yes側はキーワードと例をメモ。聞き取れなければ？）", sec: 60, hint: "no" },
-    { label: "④ 質問・作戦タイム", who: "相手への質問は英語だけ（日本語で聞かれたら English, please!）。ペアで、どの理由に反論するかを決める（少なくとも1つ、できれば2つ。相談は日本語でよい）", sec: 180, hint: "ask" },
-    { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut" },
-    { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut" },
-    { label: "⑦ 本音の1文", who: "立場を離れて、1人1文ずつ（Honestly, I think ...）", sec: 60 },
+    { label: "① 意見を考える", who: "ペアで、理由を2つ（キーワードと例）考える。3つの視点はヒント。時間があれば、相手の理由を予想して反論も考える（1人の側は1人で）", sec: 240, memo: true, say: "Think of two reasons with your partner. You have {time}." },
+    { label: "② Yes側 立論", who: "A1。理由のキーワードを先に、ゆっくり、2回（No側はキーワードと例をメモ。聞き取れなければ？）", sec: 60, hint: "yes", say: "Yes side, constructive speech. {time}. Ready, go!" },
+    { label: "③ No側 立論", who: "N1。理由のキーワードを先に、ゆっくり、2回（Yes側はキーワードと例をメモ。聞き取れなければ？）", sec: 60, hint: "no", say: "No side, constructive speech. {time}. Ready, go!" },
+    { label: "④ 質問・作戦タイム", who: "相手への質問は英語だけ（日本語で聞かれたら English, please!）。ペアで、どの理由に反論するかを決める（少なくとも1つ、できれば2つ。相談は日本語でよい）", sec: 180, hint: "ask", say: "Question time! Ask in English. Then plan your rebuttal with your partner." },
+    { label: "⑤ No側 反論", who: "N2（No が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut", say: "No side, rebuttal. {time}. Ready, go!" },
+    { label: "⑥ Yes側 反論", who: "A2（Yes が1人の班は、その人がもう一度）。少なくとも1つ、できれば2つ", sec: 45, hint: "rebut", say: "Yes side, rebuttal. {time}. Ready, go!" },
+    { label: "⑦ 本音の1文", who: "立場を離れて、1人1文ずつ（Honestly, I think ...）", sec: 60, say: "Now, forget your side. Honestly, what do you think? One sentence each." },
   ],
   // 質問・作戦タイムで相手に聞く言い方（英語だけ。生徒画面の「使える言い方」にも出す）
   QUESTION_HINT: "Your first reason is ..., right?  /  Sorry, what is your second reason?  /  Can you say that again?  /  Do you have an example?",
+
+  // 先生が読み上げる英語の一言（教員用ページの各タブに出す。生徒もモニターで読める。2026-12-16 先生の指示。
+  // ふだん日本語で話している先生が、急に英語で話すのではなく、画面が切り替わったら毎回同じ決まった英語を読む形にするため）。
+  // ディベートの各段階の一言は、DEBATE_PHASES・DEBATE_PHASES_PREP の say。{time} はその段階の時間（±で変えた後の長さ。例：4 minutes／45 seconds）
+  SAY: {
+    vote: "What do you think now? Vote on your tablet.",
+    before: "This is what you thought before reading the lesson.", // 投票しないトピック（研究授業）の「最初の考え」タブ
+    teams: "Let's make debate groups!", // まだチームを分けていないとき
+    teamsNear: "Tap your seat on your tablet. Check your group and your side.",
+    teamsMix: "Let's make new groups! Tap your seat on your tablet first.", // バラバラに分けたとき（席ごとの班）
+    spots: "Now, move to your group! Sit on your side: Yes or No.", // バラバラに分けたとき（集まる場所）
+    timeUp: "Time's up!", // ディベートの各段階の時間切れ
+    debateEnd: "Great job! Give your group a big hand.", // 最後の段階の時間切れ
+    write: "Now, write your opinion in English. You have {time}. Use OREO!", // 1回だけ書くトピック（Part 1〜4）
+    writeAgain: "Now, write your opinion again. You have {time}. Use OREO!", // 読む前にも書いたトピック（研究授業）
+    writePre: "Write your opinion in English. You have {time}. No right answer!", // 本文を読む前
+    results: "Let's see how your opinions changed.",
+    summary: "AI will read all of your writing now. Let's see!", // 「AI でまとめる」を押す前
+    summaryWait: "AI is reading all of your writing now. Wait a moment!", // まとめが届くまで
+    summaryDone: "AI read all of your writing. Here is the summary.",
+    words: "How much did you write? Let's see.",
+    reflect: "Look back on today's lesson. Write in Japanese. You have {time}.",
+    reflectEnd: "Time's up! Please save your reflection.",
+    finalOne: "Here is a new question for you.",
+    finalMany: "Here are {n} new questions for you.",
+  },
 
   // チーム分けの座席表（モニターの「2 ディベート」タブ →「チーム分け」）。行・列の最大と、新しく作るときの大きさ
   SEAT_MAX: 10,

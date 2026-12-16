@@ -84,6 +84,11 @@
   .timer-card .clock { font-size: clamp(90px, 15vw, 230px); margin: 10px 0; }
   .timer-card .clock.low { color: #ff8a5c; }
   .timer-card .hint { font-family: var(--font-en); font-weight: 700; font-size: clamp(18px, 1.9vw, 30px); color: var(--pop); background: rgba(245,184,61,0.14); display: inline-block; padding: 8px 20px; border-radius: 14px; }
+  /* 先生が読み上げる英語の一言（config の SAY と、ディベートの段階の say。生徒もモニターで読める。2026-12-16） */
+  .say { display: block; width: fit-content; max-width: 100%; margin: 0 0 14px; font-family: var(--font-en); font-weight: 800; font-size: clamp(20px, 2vw, 32px); line-height: 1.3; color: var(--ink); background: var(--pop-soft); border-left: 6px solid var(--pop); border-radius: 14px; padding: 8px 18px; text-align: left; }
+  .say::before { content: "\1F5E3\FE0F  "; }
+  .timer-card .say { margin: 0 auto 12px; color: var(--cream); background: rgba(255,255,255,0.1); }
+  .say.end, .timer-card .say.end { background: var(--no); color: #fff; border-left-color: var(--pop); }
   .prog { height: 10px; background: rgba(255,255,255,0.14); border-radius: 99px; overflow: hidden; margin: 8px auto 18px; max-width: 720px; }
   .prog div { height: 100%; background: var(--pop); border-radius: 99px; width: 0; transition: width 0.2s linear; }
   .timer-ctrl { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
@@ -148,6 +153,16 @@
   .sum-cell.none { background: transparent; box-shadow: none; border-style: dashed; color: var(--ink-3); display: flex; align-items: center; justify-content: center; }
   .shift { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--pop); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 20px; }
   .shift p { font-size: clamp(18px, 1.7vw, 26px); font-weight: 700; margin: 0; line-height: 1.55; }
+  /* AI のまとめの英語版（先生が読み上げる。2026-12-16） */
+  .say-en { margin: 0 0 16px; background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--cookie); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 20px; }
+  .say-en p { font-family: var(--font-en); font-weight: 700; font-size: clamp(19px, 1.8vw, 28px); line-height: 1.5; margin: 0; color: var(--ink); }
+  /* 「AI でまとめる」を押してから、まとめが届くまで */
+  .reading { text-align: center; padding: clamp(30px, 8vh, 90px) 10px; }
+  .reading .big { font-family: var(--font-en); font-weight: 900; font-size: clamp(30px, 4vw, 60px); line-height: 1.2; }
+  .reading .big b { color: var(--no); }
+  .reading .sub { color: var(--ink-2); font-weight: 700; font-size: clamp(16px, 1.6vw, 24px); margin-top: 12px; }
+  .reading .dots span { animation: blink 1.2s infinite; } .reading .dots span:nth-child(2) { animation-delay: 0.2s; } .reading .dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
   .common { margin-top: 14px; background: var(--cookie); color: var(--cream); border-radius: 20px; padding: 16px 22px; box-shadow: var(--shadow-lg); }
   .common .ttl { color: rgba(251,247,238,0.7); }
   .common p { font-size: clamp(18px, 1.7vw, 26px); font-weight: 800; color: var(--pop); margin: 0; line-height: 1.55; }
@@ -255,6 +270,7 @@
     <!-- 1 最初の考え -->
     <section class="pane hidden" data-pane="vote">
       <div class="lesson-warn hidden" data-lesson-warn>生徒画面は、まだ「本文を読む前」のままです。下の「研究授業を始める」を押すと、生徒が投票から順に進めるようになります。</div>
+      <p class="say hidden" id="vSay"></p>
       <p class="ttl" id="voteTtl">Step 1 — What do you think now?</p>
       <p class="topic-big" data-topic></p>
       <p class="topic-ja" data-topic-ja></p>
@@ -276,6 +292,7 @@
 
       <!-- チーム分け：座席表で欠席の席を外し、「チームを分ける」と席ごとに G1-Yes などが決まる。生徒はタブレットで自分の席をタップする -->
       <div id="dTeams" class="hidden">
+        <p class="say hidden" id="tSay"></p>
         <div class="team-bar">
           <select id="tMapSel" aria-label="座席表"></select>
           <div class="seg" id="tMode"><button data-m="absent">欠席をタップ</button><button data-m="swap">入れかえ</button><button data-m="edit">座席表を作る・直す</button></div>
@@ -315,6 +332,7 @@
           <button class="btn btn-sm" id="dTestSound" style="margin-top:8px" title="教室のスピーカーの音量を確かめる">🔔 時間切れの音を試す</button>
         </div>
         <div class="card timer-card">
+          <p class="say hidden" id="dSay"></p>
           <p class="ph" id="dPh"></p>
           <p class="who" id="dWho"></p>
           <div class="clock huge" id="dClock">0:00</div>
@@ -347,6 +365,7 @@
       </div>
       <div class="write-layout">
         <div class="card timer-card">
+          <p class="say hidden" id="wSay"></p>
           <p class="ph" id="wPh"></p>
           <p class="who" id="wWho"></p>
           <div class="clock huge" id="wClock">12:00</div>
@@ -373,6 +392,7 @@
 
     <!-- 4 結果 -->
     <section class="pane hidden" data-pane="results">
+      <p class="say hidden" id="rSay"></p>
       <div class="subtabs">
         <div class="seg" id="rTabs">
           <button data-r="flow" class="on">① 考えの変化</button>
@@ -392,6 +412,7 @@
     <section class="pane hidden" data-pane="reflect">
       <div class="write-layout">
         <div class="card rf-card">
+          <p class="say hidden" id="rfSay"></p>
           <div class="ttl">振り返り — Reflection（日本語で）</div>
           <p class="rf-prompt" id="rfPrompt"></p>
           <ul class="rf-hints" id="rfHints"></ul>
@@ -417,6 +438,7 @@
     <!-- 6 新たな問い -->
     <section class="pane hidden" data-pane="final">
       <div class="final">
+        <p class="say hidden" id="fSay" style="margin:0 auto 18px"></p>
         <div class="quote" id="finalQuote"></div>
         <p class="q" id="finalQ"></p>
         <p class="ja" id="finalQja"></p>
@@ -475,6 +497,22 @@
 
   if (API.demo) { $("#demoBanner").classList.remove("hidden"); $("#btnSeed").classList.remove("hidden"); }
   $("#selTopic").innerHTML = Object.entries(C.TOPICS).map(([id, t]) => `<option value="${esc(id)}">${esc(t.NAME)} — ${esc(t.TOPIC)}</option>`).join("");
+  // 先生が読み上げる英語の一言（config の SAY と、ディベートの段階の say。2026-12-16 先生の指示）。
+  // {time} は、その段階・ライティング・振り返りの時間を英語で（例：4 minutes／45 seconds／1 minute and 30 seconds）
+  const SAY = C.SAY || {};
+  const spoken = (sec) => {
+    sec = Math.round(sec || 0);
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return [m ? `${m} minute${m > 1 ? "s" : ""}` : "", s ? `${s} second${s > 1 ? "s" : ""}` : ""].filter(Boolean).join(" and ") || "0 seconds";
+  };
+  function say(sel, text, sec, end) {
+    const e = $(sel);
+    if (!e) return;
+    const s = String(text || "").replace("{time}", spoken(sec));
+    e.textContent = s;
+    e.classList.toggle("hidden", !s);
+    e.classList.toggle("end", !!end);
+  }
   function applyTopic(id) {
     T = window.OREO_TOPIC(id);
     D.topic = C.TOPICS[id] ? id : C.DEFAULT_TOPIC;
@@ -490,9 +528,11 @@
     $("#finalList").classList.toggle("hidden", !fqs.length);
     $("#finalQ").classList.toggle("hidden", !!fqs.length);
     $("#finalQja").classList.toggle("hidden", !!fqs.length);
+    say("#fSay", fqs.length > 1 ? String(SAY.finalMany || "").replace("{n}", ["", "one", "two", "three", "four", "five"][fqs.length] || fqs.length) : SAY.finalOne);
     // 投票しないトピック（研究授業。2026-12-14）：「最初の考え」タブに、Lesson に入る前に書いた英文の立場を出す
     const noVote = T.VOTE === false;
     $("#voteTtl").textContent = noVote ? "Before the lesson — What did you think?" : "Step 1 — What do you think now?";
+    say("#vSay", noVote ? SAY.before : SAY.vote);
     $("#voteNote").innerHTML = noVote ? `Lesson に入る前に英文を書いた人 <b id="voteN" class="en">0</b> 人（その英文で選んだ立場）` : `回答 <b id="voteN" class="en">0</b> 人（匿名で集計しています）`;
     $$("[data-lesson-warn]").forEach((e) => (e.textContent = `生徒画面は、まだ「本文を読む前」のままです。下の「研究授業を始める」を押すと、生徒が${noVote ? "ディベート" : "投票"}から順に進めるようになります。`));
     $("#finalQuote").textContent = T.QUOTE || "";
@@ -779,7 +819,7 @@
     // 段階の並びはトピックで決まる（Part 2〜4 と本番は質問・作戦タイムのある流れ。トピックが変わったら refresh で入れ替える）
     let P = window.OREO_PHASES(T);
     let secs = P.map((p) => p.sec); // 段階ごとの時間（始める前に「±30秒」で変えたら、ここも変わる。ページを開き直すと元に戻る）
-    let i = 0, autoT = null;
+    let i = 0, autoT = null, ended = false; // ended = いまの段階が時間切れになった（「Time's up!」を出す）
     const timer = makeTimer((left, total, running) => {
       $("#dClock").textContent = fmt(left);
       $("#dClock").classList.toggle("low", running && left <= 10);
@@ -787,17 +827,26 @@
       $("#dToggle").textContent = running ? "一時停止" : "▶ スタート";
     }, () => {
       alarm();
+      ended = true;
+      sayNow();
       if ($("#autoNext").checked && i < P.length - 1) { clearTimeout(autoT); autoT = setTimeout(() => { go(i + 1); timer.start(); }, 3000); }
     });
+    // 英語の一言：段階の say（{time} はこの段階の時間）。時間切れになったら Time's up!（最後の段階なら、拍手の一言も）
+    function sayNow() {
+      if (ended) say("#dSay", [SAY.timeUp, i === P.length - 1 ? SAY.debateEnd : ""].filter(Boolean).join(" "), 0, true);
+      else say("#dSay", P[i].say, secs[i]);
+    }
     function hintOf(p) { return p.hint === "ask" ? C.QUESTION_HINT || "" : p.hint ? (T.DEBATE_HINTS || {})[p.hint] || "" : ""; }
     function go(n) {
       clearTimeout(autoT);
       i = Math.max(0, Math.min(P.length - 1, n));
+      ended = false;
       const p = P[i];
       $("#dPh").textContent = p.label;
       $("#dWho").textContent = p.who;
       refresh();
       timer.set(secs[i]);
+      sayNow();
       renderList();
     }
     // 左の一覧。いまの段階は、時間を変えた後の長さを出す
@@ -810,6 +859,8 @@
       const fresh = !timer.running && timer.left === timer.total;
       timer.adjust(sec, 10);
       if (fresh) secs[i] = timer.total;
+      ended = false;
+      sayNow();
       renderList();
     }
     // トピックが変わったとき：段階の並びが同じなら、タイマーは止めずに、ヒントの文と3つの視点だけ入れ替える。
@@ -1097,6 +1148,7 @@
       const mix = split && isMix(t) && !editing;
       const spotsView = mix && TM.show === "spots";
       $("#tShowRow").classList.toggle("hidden", !mix);
+      say("#tSay", editing || !t ? "" : !split ? SAY.teams : spotsView ? SAY.spots : mix ? SAY.teamsMix : SAY.teamsNear);
       $$("#tShow button").forEach((b) => b.classList.toggle("on", b.dataset.s === (spotsView ? "spots" : "seats")));
       $("#tShowHint").textContent = spotsView
         ? "教室に映して「自分の班の場所の、自分の側（Yes / No）の席へ移動しよう」と伝えます。タブレットにも、自分の班の場所と、自分が座る席が色で出ます。"
@@ -1189,7 +1241,7 @@
   function wShift(sec) {
     const fresh = !wTimer.running && wTimer.left === wTimer.total;
     wTimer.adjust(sec, 60);
-    if (fresh) wPlan[wMode] = wTimer.total;
+    if (fresh) { wPlan[wMode] = wTimer.total; wSay(); }
   }
   function setMode(m, byTeacher) {
     if (byTeacher) wModePicked = true;
@@ -1206,7 +1258,10 @@
     $$("#wMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === wMode));
     $("#wPh").textContent = W[wMode].ph;
     $("#wWho").innerHTML = W[wMode].who;
+    wSay();
   }
+  // 英語の一言（{time} はライティングの時間。始める前に「±1分」で変えたら、その長さ）
+  const wSay = () => say("#wSay", wMode === "pre" ? SAY.writePre : T.PRE_WRITING ? SAY.writeAgain : SAY.write, wLen());
   setMode("post", false);
   setInterval(() => {
     if (!wTimer.running) return;
@@ -1254,11 +1309,18 @@
   /* ================= 4 結果 ================= */
   let rView = "flow";
   $("#rTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; rView = b.dataset.r; $$("#rTabs button").forEach((x) => x.classList.toggle("on", x === b)); renderResults(); });
+  // 「AI でまとめる」：押したら「② 意見のまとめ」に切り替え、まとめが届くまで「AI が何本の英文を読んでいるか」と経過秒数を映す（2026-12-16）
+  let sumBusy = 0, sumIv = null;
+  const showSumView = () => { rView = "sum"; $$("#rTabs button").forEach((x) => x.classList.toggle("on", x.dataset.r === "sum")); };
   $("#btnSum").addEventListener("click", async () => {
     const b = $("#btnSum"); b.disabled = true; b.textContent = "まとめています…（30秒ほど）";
-    try { const res = await API.summarize(S.s, S.key); D.summary = res.summary; toast("まとめました"); rView = "sum"; $$("#rTabs button").forEach((x) => x.classList.toggle("on", x.dataset.r === "sum")); renderResults(); }
+    sumBusy = Date.now();
+    showSumView(); renderResults();
+    clearInterval(sumIv);
+    sumIv = setInterval(() => { const e = $("#readSec"); if (e) e.textContent = Math.floor((Date.now() - sumBusy) / 1000); }, 500);
+    try { const res = await API.summarize(S.s, S.key); D.summary = res.summary; toast("まとめました"); }
     catch (e) { toast(e.message, true); }
-    finally { b.disabled = false; b.textContent = D.summary ? "もう一度まとめる" : "AI でまとめる"; }
+    finally { sumBusy = 0; clearInterval(sumIv); b.disabled = false; showSumView(); renderResults(); }
   });
 
   function stack(c, keys) {
@@ -1274,7 +1336,8 @@
     $("#rWords").classList.toggle("hidden", rView !== "words");
     const sm = D.summary;
     $("#sumInfo").textContent = sm ? `AIのまとめ：${time(sm.at)}（${sm.count && sm.count.before ? `読む前 ${sm.count.before}人・` : ""}${T.PRE_WRITING ? "授業の後" : "ライティング"} ${(sm.count && sm.count.after) || 0}人）` : "";
-    $("#btnSum").textContent = sm ? "もう一度まとめる" : "AI でまとめる";
+    if (!sumBusy) $("#btnSum").textContent = sm ? "もう一度まとめる" : "AI でまとめる";
+    say("#rSay", rView === "flow" ? SAY.results : rView === "words" ? SAY.words : sumBusy ? SAY.summaryWait : sm ? SAY.summaryDone : SAY.summary);
 
     if (rView === "flow") {
       const hasPre = pre.length > 0;
@@ -1304,7 +1367,13 @@
     }
 
     if (rView === "sum") {
-      if (!sm) {
+      if (sumBusy) {
+        // まとめを待つ間：読んでいる英文の数（一人ひとりの英文は映さない）
+        $("#rSum").innerHTML = `<div class="reading">
+          <div class="big">🤖 AI is reading <b>${pre.length + post.length}</b> essays<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+          <div class="sub">${pre.length ? `本文を読む前 ${pre.length}本 ＋ ` : ""}${T.PRE_WRITING ? "今日" : "ライティング"} ${post.length}本を、AI がいま読んでまとめています　<span class="en" id="readSec">${Math.floor((Date.now() - sumBusy) / 1000)}</span> 秒</div>
+        </div>`;
+      } else if (!sm) {
         $("#rSum").innerHTML = `<div class="empty">「AI でまとめる」を押すと、Yes派・No派それぞれの考えの傾向が、やさしい日本語でまとめて表示されます。${T.PRE_WRITING ? "本文を読む前と授業の後を並べて比べられます。" : ""}<br>（一人ひとりの英文は映しません）</div>`;
       } else {
         const two = !!(sm.count && sm.count.before) && T.PRE_WRITING;
@@ -1315,6 +1384,7 @@
           : `<div class="sum-cell none">—</div>`);
         const sides = ["yes", "no"].concat(rounds.some((r) => sm[r] && sm[r].unsure && sm[r].unsure.count) ? ["unsure"] : []);
         $("#rSum").innerHTML = `
+          ${sm.en ? `<div class="say-en"><div class="ttl">In English — AI's summary</div><p>${esc(sm.en)}</p></div>` : ""}
           <div class="sum-grid ${two ? "two" : "one"}">
             <div class="sum-head"></div>
             ${rounds.map((r) => `<div class="sum-head">${head[r]}<small>${(sm.count && sm.count[r]) || 0}人</small></div>`).join("")}
@@ -1359,22 +1429,25 @@
     $("#pcN").textContent = post.filter((w) => w.peer).length;
   }
   const rfTimer = (() => {
+    let ended = false; // 時間切れ（英語の一言を「Time's up! Please save ...」にする）
+    const sayRf = () => say("#rfSay", ended ? SAY.reflectEnd : SAY.reflect, t.total, ended);
     const t = makeTimer((left, total, running) => {
       $("#rfClock").textContent = fmt(left);
       $("#rfProg").style.width = total ? ((total - left) / total) * 100 + "%" : "0";
       $("#rfToggle").textContent = running ? "一時停止" : "▶ スタート";
-    }, () => alarm());
+    }, () => { alarm(); ended = true; sayRf(); });
     const minutes = () => (T && T.REFLECTION_MINUTES) || C.REFLECTION_MINUTES || 5; // トピックごとに変えられる（研究授業は3分）
     t.set(minutes() * 60);
     // 時間調整：残り時間を1分ずつ増減（止めたまま・動かしたまま、どちらでもよい）
     let touched = false; // 先生が一度でも動かしたり、時間を変えたりしたら、トピックの長さにそろえ直さない
-    const shift = (sec) => { touched = true; t.adjust(sec, 30); };
+    // 英語の一言の {time} は、始める前に変えたときだけ直す（話している途中で長さが変わって見えないように）
+    const shift = (sec) => { const fresh = !t.running && t.left === t.total; touched = true; t.adjust(sec, 30); if (fresh || ended) { ended = false; sayRf(); } };
     $("#rfToggle").onclick = () => { touched = true; actx || beep(0); t.toggle(); };
     $("#rfMinus").onclick = () => shift(-60);
     $("#rfPlus").onclick = () => shift(60);
-    $("#rfReset").onclick = () => { touched = false; t.set(minutes() * 60); };
+    $("#rfReset").onclick = () => { touched = false; ended = false; t.set(minutes() * 60); sayRf(); };
     // トピックが決まった後で、まだ動かしていなければ、そのトピックの長さにそろえる
-    const fit = () => { if (!touched && !t.running && t.total !== minutes() * 60) t.set(minutes() * 60); };
+    const fit = () => { if (!touched && !t.running && t.total !== minutes() * 60) t.set(minutes() * 60); if (!touched) sayRf(); else if ($("#rfSay").classList.contains("hidden")) sayRf(); };
     return { toggle: () => { touched = true; t.toggle(); }, shift, fit };
   })();
 
