@@ -45,6 +45,13 @@
   .draft-note { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; }
   .col.draft .en-text:empty::before { content: "（まだ書いていません）"; color: var(--ink-3); font-family: var(--font); }
   .stamps .later { font-size: 12.5px; color: var(--ink-3); font-weight: 700; }
+  /* AIヒント（2026-12-18。生徒が書いている途中に1回だけ頼んだもの） */
+  .hintc { margin-top: 8px; font-size: 14px; background: #f4f7ff; border: 1.5px solid #b9c7f0; border-radius: 12px; padding: 8px 12px; }
+  .hintc b.h { color: #3550a8; }
+  .hintc ul, .hintc ol { margin: 4px 0 0; padding-left: 1.2em; }
+  .hintc li { padding: 2px 0; }
+  .hintc .en { font-family: var(--font-en); }
+  .hintc .note { margin: 4px 0 0; color: var(--ink-2); }
   details.ai { margin-top: 8px; font-size: 14px; }
   details.ai summary { cursor: pointer; font-weight: 700; color: var(--cookie); }
   details.ai[open] summary { margin-bottom: 6px; }
@@ -192,7 +199,7 @@
     if (pw.s && pw.key && (!S.s || pw.s === S.s)) { S.key = pw.key; S.s = S.s || pw.s; }
     if (API.demo && !S.key && S.s) S.key = API.demoObserverKey;
   }
-  const D = { since: 0, writings: new Map(), votes: [], members: [], stamps: {}, names: {}, drafts: [], loaded: false };
+  const D = { since: 0, writings: new Map(), votes: [], members: [], stamps: {}, names: {}, drafts: [], hintMap: {}, loaded: false };
   // 書いている途中の英文を最初に受け取った時刻（「新しい順」で、30秒ごとの更新のたびにカードが動かないように）
   const draftSeen = {};
   // 生徒の名字（ログインで入れた形。2026-12-03 より前にログインした生徒は、ログインし直すまで空）
@@ -266,6 +273,8 @@
       D.names = res.names || {};
       // 書いている途中の英文（2026-12-14）。毎回ぜんぶ届く（提出すると消える）
       D.drafts = res.drafts || [];
+      // AIヒント（2026-12-18）。毎回ぜんぶ届く
+      D.hintMap = Object.fromEntries((res.hints || []).map((h) => [`${h.student}|${h.round}`, h]));
       D.drafts.forEach((d) => { const k = `${d.student}|${d.round}`; if (!draftSeen[k]) draftSeen[k] = Date.now(); });
       const got = res.stamps || {};
       const next = {};
@@ -374,6 +383,20 @@
     </details>`;
   }
 
+  // AIヒント（生徒が書いている途中に、3種類から1つだけ頼んだもの）
+  const HINT_NAME = { grammar: "文法の訂正", words: "語句・表現のヒント", deepen: "内容を深める問いかけ" };
+  function hintBlock(st, round) {
+    const h = st && D.hintMap ? D.hintMap[`${st}|${round}`] : null;
+    if (!h) return "";
+    const items = h.items || [];
+    const li = h.kind === "grammar"
+      ? items.map((x) => `<li><span class="en">${esc(x.original)}</span> → <b class="en">${esc(x.corrected)}</b>${x.why ? ` <span class="muted">${esc(x.why)}</span>` : ""}</li>`)
+      : h.kind === "words"
+        ? items.map((x) => `<li><b class="en">${esc(x.en)}</b> ${esc(x.ja)}${x.example ? `<br><span class="en muted">${esc(x.example)}</span>` : ""}</li>`)
+        : items.map((x) => `<li><span class="en">${esc(x.en)}</span><br><span class="muted">${esc(x.ja)}</span></li>`);
+    return `<div class="hintc"><b class="h">🤖 AIヒント：${esc(HINT_NAME[h.kind] || h.kind)}</b>${li.length ? `<${h.kind === "deepen" ? "ol" : "ul"}>${li.join("")}</${h.kind === "deepen" ? "ol" : "ul"}>` : `<p class="note">（直すところは見つからなかった）</p>`}${h.note ? `<p class="note">${esc(h.note)}</p>` : ""}</div>`;
+  }
+
   // 書いている途中の英文（和訳と AI のコメントは、提出した後で付く）
   function draftColumn(d, round) {
     const label = round === "pre" ? "本文を読む前" : T.PRE_WRITING ? "授業の後" : "英文";
@@ -383,6 +406,7 @@
       <div class="col-head"><span class="lbl">${label}</span><span class="draft-tag">書いている途中</span>${d.stance ? `<span class="badge ${esc(d.stance)}">${ST[d.stance] || esc(d.stance)}</span>` : ""}<span class="badge">${esc(d.words)} words</span><span class="small muted">${when}に更新</span></div>
       <p class="en-text">${esc(d.body)}</p>
       <p class="draft-note">30秒ごとに新しくなります。和訳と AI のコメントは、提出した後に付きます。</p>
+      ${hintBlock(d.student, round)}
     </div>`;
   }
 
@@ -399,6 +423,7 @@
       <p class="en-text">${esc(w.body)}</p>
       ${tr}
       ${aiBox(w)}
+      ${hintBlock(w.student, round)}
     </div>`;
   }
 

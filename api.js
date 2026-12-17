@@ -53,6 +53,7 @@
     vote: (p) => asStudent("/api/vote", p),
     write: (p) => asStudent("/api/write", p),
     draft: (p) => asStudent("/api/draft", p), // 書いている途中の英文（30秒ごと。参観者用ページ・先生用の一覧だけに出る。2026-12-14）
+    hint: (p) => asStudent("/api/hint", p, { timeout: 90000 }), // AIヒント（1人1回。先生が開いてから。2026-12-18）
     feedback: (p) => asStudent("/api/feedback", p, { timeout: 90000 }), // コメントが届かなかったときの頼み直し
     reflect: (p) => asStudent("/api/reflect", p),
     peer: (p) => asStudent("/api/peer", p), // 友達からのひとこと（友達が、書いた生徒のタブレットで書く。fromCls・fromNum は書いた友達）
@@ -66,6 +67,7 @@
     seatmap: (key, map) => http("/api/admin/seatmap", { method: "POST", key, body: map }),
     session: (s, key) => http("/api/admin/session", { method: "POST", key, body: { s } }),
     phase: (s, key, phase) => http("/api/admin/phase", { method: "POST", key, body: { s, phase } }),
+    hintOpen: (s, key, open) => http("/api/admin/hint", { method: "POST", key, body: { s, open } }), // AIヒントを開く・閉じる
     topic: (s, key, topic) => http("/api/admin/topic", { method: "POST", key, body: { s, topic } }),
     password: (s, key, password) => http("/api/admin/password", { method: "POST", key, body: { s, password } }),
     summarize: (s, key) => http("/api/admin/summarize", { method: "POST", key, body: { s }, timeout: 120000 }),
@@ -88,6 +90,7 @@
     db.members = db.members || []; // ディベートの席（生徒がタップ）
     db.stamps = db.stamps || []; // 先生からのスタンプ
     db.drafts = db.drafts || []; // 書いている途中の英文（2026-12-14）
+    db.hints = db.hints || []; // AIヒント（2026-12-18）
     db.seatmaps = db.seatmaps || []; // 座席表（クラスごと。セッションをまたぐ）
     return db;
   };
@@ -157,6 +160,34 @@
       ["If you were an aid worker's family, how would you feel?", "もしあなたが支援する人の家族だったら、どう感じる？"],
       ["How can people help refugees without going to dangerous places?", "危険な場所に行かずに、難民を助ける方法はあるだろうか？"],
     ] },
+  };
+  // デモの AI ヒント（本番では AI が書いている途中の英文を読んで作る）
+  const DEMO_HINTS = {
+    grammar: (body) => {
+      const items = [];
+      for (const [re, to, why] of FIXES) {
+        const m = body.match(re);
+        if (m && items.length < 3) items.push({ original: m[0], corrected: to, why });
+      }
+      return { items, note: items.length ? "（デモ）理由が書けています。直したところを見ながら書き進めよう。" : "（デモ）大きなまちがいは見つかりませんでした。" };
+    },
+    words: () => ({
+      items: [
+        ["support", "支える・支援する", "Japan can support refugees with language classes."],
+        ["safety", "安全", "Everyone needs safety and a place to live."],
+        ["For example,", "たとえば", "For example, some refugees work as nurses."],
+        ["On the other hand,", "一方で", "On the other hand, it costs a lot of money."],
+        ["That is why", "だから", "That is why I think so."],
+      ].map(([en, ja, example]) => ({ en, ja, example })),
+      note: "",
+    }),
+    deepen: () => ({
+      items: [
+        { en: "Why is your first reason important to you?", ja: "1つ目の理由は、なぜあなたにとって大切なの？" },
+        { en: "Can you give an example from the debate or the textbook?", ja: "ディベートや教科書から、例を挙げられる？" },
+      ],
+      note: "",
+    }),
   };
   // デモのコメント・問いかけ・添削：よくある誤りだけを機械的に直す（本番では AI が英文全体を見て作る）
   function demoFeedback(w, topic, before) {
@@ -264,7 +295,7 @@
       await wait(120);
       const db = load();
       const se = sess(db, s);
-      const out = { code: se.code, phase: se.phase, lesson: lessonOpen(se), topic: topicOf(se) };
+      const out = { code: se.code, phase: se.phase, lesson: lessonOpen(se), topic: topicOf(se), hintOpen: !!se.hintOpen };
       const split = splitOf(se);
       if (split) {
         out.teams = { rows: split.rows, cols: split.cols, seats: split.seats, assign: split.assign, at: split.at };
@@ -281,6 +312,7 @@
           vote: v ? v.stance : null, pre: mineOf(w("pre")), post: mineOf(w("post")),
           team: teamOf(split, seatOf(db, se, st)),
           stamps: stampList(db.stamps.filter((x) => x.session === se.code && x.student === st)),
+          hints: Object.fromEntries(db.hints.filter((x) => x.session === se.code && x.student === st).map(({ round, kind, items, note, at }) => [round, { kind, items, note, at }])),
         };
       }
       return out;
@@ -365,6 +397,29 @@
       save(db);
       return { ok: true, saved: true, at };
     },
+    // AIヒント（Worker と同じ動き。デモでは決まったヒントを返す）。先生が開いてから、1人1回（回ごとに1つ）
+    async hint(p) {
+      await wait(1500);
+      const db = load();
+      const se = sess(db, p.s);
+      const open = lessonOpen(se);
+      const round = p.round || (open ? "post" : "pre");
+      const st = studentId(p);
+      needLogin(db, se, st, p.token);
+      if ((round === "post") !== open) err("今は、この英文の AI ヒントは使えません", 409);
+      if (!se.hintOpen) err("AIヒントは、先生の合図があってから使えます", 409);
+      if (!DEMO_HINTS[p.kind]) err("ヒントの種類が正しくありません");
+      const body = cleanBody(p.body);
+      if (p.kind !== "words" && words(body) < 5) err("英文をもう少し書いてから（5語以上）、このヒントを使おう");
+      const same = (x) => x.session === se.code && x.student === st && x.round === round;
+      if (db.writings.some(same)) err("提出した後は、AI ヒントは使えません", 409);
+      const have = db.hints.find(same);
+      if (have) return { hint: { kind: have.kind, items: have.items, note: have.note, at: have.at }, already: true };
+      const h = { session: se.code, student: st, round, kind: p.kind, ...DEMO_HINTS[p.kind](body), at: Date.now() };
+      db.hints.push(h);
+      save(db);
+      return { hint: { kind: h.kind, items: h.items, note: h.note, at: h.at } };
+    },
     async feedback(p) {
       await wait(1500);
       const db = load();
@@ -433,6 +488,8 @@
         summary: se.summary || null,
         teams,
         members: db.members.filter((x) => x.session === se.code).map((m) => ({ student: m.student, ...(teamOf(teams, m.seat) || { seat: m.seat, grp: "", side: "" }) })),
+        hintOpen: !!se.hintOpen,
+        hintCount: Object.fromEntries(Object.keys(DEMO_HINTS).map((k) => [k, db.hints.filter((x) => x.session === se.code && x.kind === k).length])),
         serverTime: Date.now(),
       };
       if (dev) {
@@ -442,6 +499,7 @@
         out.names = Object.fromEntries(db.logins.filter((x) => x.session === se.code && x.name).map((x) => [x.student, x.name]));
         // 書いている途中の英文も、参観者用ページ・先生用の一覧にだけ返す
         out.drafts = db.drafts.filter((x) => x.session === se.code).sort((a, b) => a.at - b.at).map(({ student, round, stance, body, words: w, at }) => ({ student, round, stance, body, words: w, at }));
+        out.hints = db.hints.filter((x) => x.session === se.code).sort((a, b) => a.at - b.at).map(({ student, round, kind, items, note, at }) => ({ student, round, kind, items, note, at }));
       }
       return out;
     },
@@ -530,6 +588,13 @@
       save(db);
       return { code: se.code, phase, lesson: lessonOpen(se) };
     },
+    async hintOpen(s, key, open) {
+      const db = load();
+      const se = sess(db, s);
+      se.hintOpen = open === true;
+      save(db);
+      return { code: se.code, hintOpen: se.hintOpen };
+    },
     async summarize(s) {
       await wait(1500);
       const db = load();
@@ -568,6 +633,8 @@
       db.members = db.members.filter((x) => x.session !== se.code);
       db.stamps = db.stamps.filter((x) => x.session !== se.code);
       db.drafts = db.drafts.filter((x) => x.session !== se.code);
+      db.hints = db.hints.filter((x) => x.session !== se.code);
+      se.hintOpen = false;
       se.phase = "pre";
       se.summary = null;
       se.teams = null;
@@ -627,6 +694,7 @@
       db.members = db.members.filter((x) => x.session !== se.code);
       db.stamps = db.stamps.filter((x) => x.session !== se.code);
       db.drafts = db.drafts.filter((x) => x.session !== se.code);
+      db.hints = db.hints.filter((x) => x.session !== se.code);
       // サンプルの生徒にもログイン（名字つき）を入れる。この名字で生徒画面にも入れる
       db.logins = db.logins.filter((x) => x.session !== se.code);
       const DEMO_NAMES = ["あおき", "いしかわ", "うえだ", "えんどう", "おおた", "かとう", "きむら", "くどう", "こばやし", "さいとう", "しみず", "すずき", "せきぐち", "たかはし",

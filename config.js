@@ -74,6 +74,7 @@ window.OREO_CONFIG = {
     write: "Now, write your opinion in English. You have {time}. Use OREO!", // 1回だけ書くトピック（Part 1〜4）
     writeAgain: "Now, write your opinion again. You have {time}. Use OREO!", // 読む前にも書いたトピック（研究授業）
     writePre: "Write your opinion in English. You have {time}. No right answer!", // 本文を読む前
+    hint: "Now you can use one AI hint. Choose only one!", // 「AIヒントを開く」を押したとき（2026-12-18）
     results: "Let's see how your opinions changed.",
     summary: "AI will read all of your writing now. Let's see!", // 「AI でまとめる」を押す前
     summaryWait: "AI is reading all of your writing now. Wait a moment!", // まとめが届くまで

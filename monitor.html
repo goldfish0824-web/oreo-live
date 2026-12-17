@@ -123,6 +123,10 @@
   .join svg { width: 120px; height: 120px; background: #fff; border-radius: 8px; flex: none; }
   .wstats { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 14px; color: var(--ink-2); font-weight: 700; }
   .wstats b { font-family: var(--font-en); font-size: 22px; color: var(--ink); }
+  /* AIヒント（2026-12-18） */
+  .hint-ctrl { display: flex; justify-content: center; margin-top: 12px; }
+  .hint-ctrl .btn { min-width: 260px; }
+  .hint-ctrl .btn.hint-on { background: #3550a8; border-color: #3550a8; color: #fff; }
 
   /* 結果 */
   .subtabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
@@ -376,6 +380,7 @@
       <div class="write-layout">
         <div class="card timer-card">
           <p class="say hidden" id="wSay"></p>
+          <p class="say hidden" id="wHintSay"></p>
           <p class="ph" id="wPh"></p>
           <p class="who" id="wWho"></p>
           <div class="clock huge" id="wClock">12:00</div>
@@ -387,11 +392,12 @@
             <button class="btn" id="wPlus" title="↑ キー">＋1分</button>
             <button class="btn btn-ghost" id="wReset">↺ リセット</button>
           </div>
+          <div class="hint-ctrl"><button class="btn" id="wHint" title="押すと、生徒の画面に AIヒントの3つのボタンが出ます（1人1回。もう一度押すと閉じる）">🤖 AIヒントを開く</button></div>
         </div>
         <div>
           <div class="ttl">提出</div>
           <div class="row" style="align-items:baseline;gap:8px"><span class="huge submit-big" id="wN">0</span><span class="huge" style="font-size:40px;color:var(--ink-3)" id="wDwrap">/ <span id="wD">0</span></span><span class="huge" style="font-size:40px;color:var(--ink-3)" id="wUnit">人</span></div>
-          <div class="wstats"><span>平均 <b id="wAvg">0</b> words</span><span>AI のコメントが届いた人 <b id="wFb">0</b></span></div>
+          <div class="wstats"><span>平均 <b id="wAvg">0</b> words</span><span>AI のコメントが届いた人 <b id="wFb">0</b></span><span>AIヒントを使った人 <b id="wHintN">0</b><span class="small" id="wHintBy"></span></span></div>
           <div class="groups" id="wGroups"></div>
           <label class="small muted row" style="margin-top:14px;gap:6px"><input type="checkbox" id="wShowStance"> 賛否の割合を表示する</label>
           <div id="wStance" class="hidden" style="height:44px;margin-top:8px"></div>
@@ -514,7 +520,7 @@
   const S = { s: "", key: "", observerPassword: "" };
   // lesson = 研究授業の部が開いているか（先生が「研究授業を始める」を1回押す。練習のトピックは最初から開いている）
   // members = ディベートの席を選んだ生徒（班と立場）。モニターには一人ひとりの名前や英文は出さない（座席表の ✓ と、班ごとの人数だけ）
-  const D = { since: 0, writings: new Map(), votes: [], members: [], summary: null, phase: null, lesson: false, topic: "", ok: true, loaded: false };
+  const D = { since: 0, writings: new Map(), votes: [], members: [], summary: null, phase: null, lesson: false, topic: "", ok: true, loaded: false, hintOpen: false, hintCount: {} };
   const byRound = (round) => [...D.writings.values()].filter((w) => w.round === round);
   function counts(list, key) { const c = {}; list.forEach((x) => (c[x[key]] = (c[x[key]] || 0) + 1)); return c; }
 
@@ -738,6 +744,8 @@
       teamsUI.fromServer(res.teams || null, t0);
       D.phase = res.phase;
       D.lesson = !!res.lesson;
+      D.hintOpen = !!res.hintOpen;
+      D.hintCount = res.hintCount || {};
       D.loaded = true;
       if (res.topic && res.topic !== D.topic) applyTopic(res.topic);
       D.ok = true;
@@ -1393,6 +1401,27 @@
   $("#wMinus").onclick = () => wShift(-60);
   $("#wPlus").onclick = () => wShift(60);
   $("#wShowStance").onchange = () => renderWrite();
+  // AIヒント（2026-12-18。先生の指示）：書いている途中に、先生の合図で開く。生徒は1人1回、3種類から1つを選ぶ
+  $("#wHint").onclick = async () => {
+    const b = $("#wHint");
+    b.disabled = true;
+    try {
+      const res = await API.hintOpen(S.s, S.key, !D.hintOpen);
+      D.hintOpen = !!res.hintOpen;
+      toast(D.hintOpen ? "AIヒントを開きました。生徒の画面に3つのボタンが出ます（1人1回）" : "AIヒントを閉じました（受け取ったヒントは、生徒の画面に残ります）");
+    } catch (e) { toast(e.message, true); }
+    finally { b.disabled = false; renderHintCtrl(); }
+  };
+  function renderHintCtrl() {
+    const b = $("#wHint");
+    b.textContent = D.hintOpen ? "🤖 AIヒントを閉じる" : "🤖 AIヒントを開く";
+    b.classList.toggle("hint-on", D.hintOpen);
+    say("#wHintSay", D.hintOpen ? SAY.hint : "", 0);
+    const c = D.hintCount || {};
+    const n = (c.grammar || 0) + (c.words || 0) + (c.deepen || 0);
+    $("#wHintN").textContent = n;
+    $("#wHintBy").textContent = n ? `（文法 ${c.grammar || 0}・語句 ${c.words || 0}・問いかけ ${c.deepen || 0}）` : "";
+  }
 
   function renderWrite() {
     const list = byRound(wMode);
@@ -1411,6 +1440,7 @@
     $("#wUnit").classList.toggle("hidden", post);
     $("#wAvg").textContent = list.length ? Math.round(list.reduce((a, w) => a + (w.words || 0), 0) / list.length) : 0;
     $("#wFb").textContent = list.filter((w) => w.feedback).length;
+    renderHintCtrl();
     // 班ごとの提出（授業の後だけ）：班は、生徒がディベートで選んだ席から決まる
     const members = {}, done = {}, grpOf = {};
     if (post) {

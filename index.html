@@ -157,6 +157,23 @@
   .peer h2 { margin-bottom: 6px; }
   .peer .peer-text { margin: 0; padding: 12px 14px; background: var(--cream, #fbf7ee); border-radius: 12px; font-size: 16px; line-height: 1.7; white-space: pre-wrap; }
   .peer .row { margin-top: 10px; }
+  /* AIヒント（2026-12-18。先生が開いてから、1人1回） */
+  .hint-card { border: 2px solid #b9c7f0; background: #f4f7ff; border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+  .hint-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+  .hint-head b { font-size: 17px; }
+  .hint-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hint-pick button { min-height: 66px; border-radius: 14px; border: 2px solid #b9c7f0; background: #fff; font-size: 15px; font-weight: 800; line-height: 1.3; padding: 8px 6px; color: var(--ink); transition: transform 0.12s, background 0.15s; }
+  .hint-pick button small { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin-top: 3px; }
+  .hint-pick button:active { transform: scale(0.98); }
+  .hint-pick button.armed { background: #3550a8; border-color: #3550a8; color: #fff; }
+  .hint-pick button.armed small { color: rgba(255,255,255,0.9); }
+  .hint-pick button:disabled { opacity: 0.55; }
+  .hint-out .fix-list li, .hint-out .q-list li { padding: 6px 0; }
+  .hint-words { list-style: none; padding: 0; margin: 0; }
+  .hint-words li { padding: 7px 0; border-bottom: 1px solid #dde4f7; }
+  .hint-words li:last-child { border-bottom: 0; }
+  .hint-words .w-en { font-family: var(--font-en); font-weight: 800; font-size: 16.5px; }
+  .hint-words .w-ex { display: block; font-family: var(--font-en); font-size: 15px; color: var(--ink-2); font-style: italic; }
   #peerDlg { background: #2a2c33; } /* 友達が書く間、後ろの AI のコメントや振り返りが読めないように */
   .peer-box { width: min(640px, 100%); }
   .peer-box .peer-en { margin: 0; padding: 12px 14px; background: var(--cream, #fbf7ee); border-radius: 12px; font-size: 17px; line-height: 1.8; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
@@ -172,6 +189,7 @@
   @media (max-width: 520px) {
     .vote-btns { grid-template-columns: 1fr; } .vote-btns button { min-height: 72px; }
     .stance-pick.three { grid-template-columns: 1fr; } .stance-pick.three button { min-height: 56px; }
+    .hint-pick { grid-template-columns: 1fr; } .hint-pick button { min-height: 52px; }
     .topic { font-size: 19px; }
     .seg button { padding: 7px 11px; font-size: 14px; }
   }
@@ -273,6 +291,7 @@
       <p class="tip">💡 <b>O</b>pinion（意見）→ <b>R</b>eason（理由）→ <b>E</b>xample（具体例）→ <b>O</b>pinion（まとめ）の順に書くと伝わりやすくなります。この形にそろえなくても大丈夫。思いついたことを、どんどん書こう。</p>
       <p class="tip">📣 提出すると、AI からコメントと問いかけが届きます。英文は、書いている途中から先生方（参観の先生を含む）も読みます（教室の画面には映りません）。</p>
     </div>
+    <div class="hint-card hidden" id="hintBox"></div>
     <details class="expr" id="exprBox">
       <summary id="exprTitle"></summary>
       <div class="expr-grid" id="exprGrid"></div>
@@ -370,7 +389,7 @@
   // show = 英文の表示（orig：自分の英文／diff：直したところ／fixed：添削後）。最初は自分の英文を見せ、コメントと問いかけを先に読ませる
   // lesson = 研究授業の部が開いているか（先生がモニターで1回だけ開く。練習のトピックは最初から開いている）
   // teams = 先生が分けたディベートのチーム（座席表と、席ごとの班と立場）。mine.team = 自分が選んだ席の班と立場
-  const st = { s: (params.get("s") || "").trim().toUpperCase(), cls: "", num: "", token: "", phase: null, lesson: false, mine: null, teams: null, view: "", topic: "", round: "", doneRound: "", stance: "", show: "orig", openFix: {}, fbSig: "", teamSig: "", stampSig: "" };
+  const st = { s: (params.get("s") || "").trim().toUpperCase(), cls: "", num: "", token: "", phase: null, lesson: false, mine: null, teams: null, view: "", topic: "", round: "", doneRound: "", stance: "", show: "orig", hintOpen: false, hintBusy: false, openFix: {}, fbSig: "", teamSig: "", stampSig: "" };
   const SEAT = window.OREO_SEAT;
   const sid = () => `${st.s}_${st.cls}-${st.num}`;
   const draftKey = (round) => `oreolive_draft2_${sid()}_${round}`;
@@ -583,7 +602,7 @@
     try {
       const lg = await API.login({ s, cls: id.cls, num: id.num, name });
       const res = await API.state(s, id.cls, id.num, lg.token);
-      Object.assign(st, { s, cls: id.cls, num: id.num, token: lg.token, phase: res.phase, lesson: !!res.lesson, mine: res.mine, teams: res.teams || null, round: "", fbSig: "" });
+      Object.assign(st, { s, cls: id.cls, num: id.num, token: lg.token, phase: res.phase, lesson: !!res.lesson, mine: res.mine, teams: res.teams || null, hintOpen: !!res.hintOpen, round: "", fbSig: "" });
       if (res.topic && res.topic !== st.topic) applyTopic(res.topic);
       store.set("oreolive_login", { s, cls: st.cls, num: st.num, token: st.token });
       $("#inName").value = "";
@@ -668,8 +687,10 @@
       st.teams = res.teams || null;
       st.phase = res.phase;
       st.lesson = !!res.lesson;
+      st.hintOpen = !!res.hintOpen;
       askNameAgain(res.needName);
       if (changed) { st.view = ""; render(); }
+      else if (st.view === "write") { if (hintSig() !== st.hintSig) renderHint(); }
       else if (st.view === "vote") render();
       else if (st.view === "wait") { if (teamSig() !== st.teamSig) renderTeam(); }
       else if (st.view === "done") {
@@ -731,6 +752,7 @@
     disarm();
     renderStanceButtons();
     updateWC();
+    renderHint();
   }
   $("#stancePick").addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
@@ -779,6 +801,75 @@
     } catch (e) { authLost(e); } finally { draftBusy = false; }
   }
   setInterval(pushDraft, (C.DRAFT_SECONDS || 30) * 1000);
+
+  // AIヒント（2026-12-18。先生の指示）：先生が教員用ページで開くと、3つのボタンが出る。1人1回だけ、1つを選ぶ
+  const HINTS = {
+    grammar: ["✏️ 文法の訂正を3つ", "今の英文のまちがいを、3つまで直してもらう"],
+    words: ["📚 語句・表現のヒントを5つ", "使えそうな英語の言い方を5つ"],
+    deepen: ["💭 内容を深める問いかけを2つ", "理由や例をふくらませる問い"],
+  };
+  const myHint = () => (st.mine && st.mine.hints && st.mine.hints[st.round]) || null;
+  const hintSig = () => JSON.stringify([st.round, st.hintOpen, st.hintBusy, myHint() && myHint().at]);
+  let hintArm = null, hintArmTimer = null;
+  function renderHint() {
+    const box = $("#hintBox");
+    st.hintSig = hintSig();
+    const h = myHint();
+    // 開いている回（読む前／授業の後）の英文を書いているときだけ。受け取ったヒントは、先生が閉じても残す
+    const roundOpen = st.round === (st.lesson ? "post" : "pre");
+    if (!h && !(st.hintOpen && roundOpen)) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.classList.remove("hidden");
+    if (h) { box.innerHTML = hintHtml(h); return; }
+    box.innerHTML = `<p class="hint-head"><b>🤖 AIヒント</b><span class="small muted">1人1回だけ。1つ選んで、2回押すと届きます</span></p>
+      <div class="hint-pick" id="hintPick">${Object.entries(HINTS).map(([k, [a, b]]) => `<button type="button" data-k="${k}" class="${hintArm === k ? "armed" : ""}"${st.hintBusy ? " disabled" : ""}>${hintArm === k ? "もう一度押すと決定（1回だけ）" : esc(a)}<small>${esc(b)}</small></button>`).join("")}</div>
+      ${st.hintBusy ? `<p class="fb-wait" style="margin-top:10px"><span class="spin"></span>AI がヒントを考えています…（10秒ほど）</p>` : ""}`;
+  }
+  function hintHtml(h) {
+    const items = h.items || [];
+    let body = "";
+    if (h.kind === "grammar") {
+      body = items.length
+        ? `<ul class="fix-list">${items.map((x) => `<li><span class="en">${esc(x.original)}</span> → <b class="en" style="color:var(--good)">${esc(x.corrected)}</b>${x.why ? `<div class="small muted">${esc(x.why)}</div>` : ""}</li>`).join("")}</ul>`
+        : `<p style="margin:0">大きなまちがいは見つかりませんでした。この調子で書き進めよう！</p>`;
+    } else if (h.kind === "words") {
+      body = `<ul class="hint-words">${items.map((x) => `<li><span class="w-en">${esc(x.en)}</span>　${esc(x.ja)}${x.example ? `<span class="w-ex">${esc(x.example)}</span>` : ""}</li>`).join("")}</ul>`;
+    } else {
+      body = `<ol class="q-list">${items.map((x) => `<li><span class="q-en">${esc(x.en)}</span><span class="q-ja">${esc(x.ja)}</span></li>`).join("")}</ol>`;
+    }
+    return `<p class="hint-head"><b>🤖 AIヒント：${esc((HINTS[h.kind] || ["", ""])[0].replace(/^\S+\s/, ""))}</b></p>
+      <div class="hint-out">${body}</div>
+      ${h.note ? `<p class="comment" style="margin-top:8px">${esc(h.note)}</p>` : ""}
+      <p class="small muted" style="margin:8px 0 0">AI のヒントは参考です。まちがえることもあります。使うかどうか、どう書くかは自分で決めよう。</p>`;
+  }
+  $("#hintBox").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("#hintPick button");
+    if (!b || st.hintBusy || myHint()) return;
+    const kind = b.dataset.k;
+    if (kind !== "words" && countWords($("#ta").value) < 5) return toast("英文をもう少し書いてから（5語以上）、このヒントを使おう", true);
+    if (hintArm !== kind) {
+      hintArm = kind;
+      clearTimeout(hintArmTimer);
+      hintArmTimer = setTimeout(() => { hintArm = null; renderHint(); }, 5000);
+      return renderHint();
+    }
+    clearTimeout(hintArmTimer);
+    hintArm = null;
+    st.hintBusy = true;
+    renderHint();
+    pushDraft(); // 参観者用ページで、ヒントと一緒に今の英文も読めるように
+    const round = st.round;
+    try {
+      const res = await API.hint({ s: st.s, cls: st.cls, num: st.num, round, kind, stance: st.stance, body: $("#ta").value, token: st.token });
+      st.mine = Object.assign({}, st.mine, { hints: Object.assign({}, (st.mine && st.mine.hints) || {}, { [round]: res.hint }) });
+      if (res.already) toast("AIヒントは、もう受け取っています");
+    } catch (e) {
+      if (!authLost(e)) toast(e.message, true);
+      if (e.status === 409) { try { const r = await API.state(st.s, st.cls, st.num, st.token); st.mine = r.mine || st.mine; st.hintOpen = !!r.hintOpen; } catch {} }
+    } finally {
+      st.hintBusy = false;
+      if (st.view === "write") renderHint();
+    }
+  });
 
   // 提出は1回だけなので、2回押して確定する
   let armTimer = null;
@@ -1074,7 +1165,7 @@
   if (saved && saved.s && saved.s === st.s && saved.cls && saved.token) {
     API.state(st.s, saved.cls, saved.num, saved.token)
       .then((res) => {
-        Object.assign(st, { cls: saved.cls, num: saved.num, token: saved.token, phase: res.phase, lesson: !!res.lesson, mine: res.mine, teams: res.teams || null });
+        Object.assign(st, { cls: saved.cls, num: saved.num, token: saved.token, phase: res.phase, lesson: !!res.lesson, mine: res.mine, teams: res.teams || null, hintOpen: !!res.hintOpen });
         if (res.topic && res.topic !== st.topic) applyTopic(res.topic);
         render();
         startPolling();
