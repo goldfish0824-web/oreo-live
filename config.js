@@ -83,6 +83,7 @@ window.OREO_CONFIG = {
     reflectEnd: "Time's up! Please save your reflection.",
     finalOne: "Here is a new question for you.",
     finalMany: "Here are {n} new questions for you.",
+    closing: "Both Yes and No had good reasons today. There is not only one right answer.", // 結びのことば（CLOSING があるトピック）
   },
 
   // チーム分けの座席表（モニターの「2 ディベート」タブ →「チーム分け」）。行・列の最大と、新しく作るときの大きさ
@@ -136,6 +137,15 @@ window.OREO_CONFIG = {
       VIEWPOINTS: [["human life", "命と安全"], ["daily life", "言葉・仕事・住まい"], ["cost", "費用と負担"]],
       // 授業の最後の問い
       QUOTE: "“Human life first.” — Ogata Sadako",
+      // 結びのことば（先生の指示。2026-12-17）。教員用ページの「新たな問い」タブで、3つの問いの後に「結びのことば」に切りかえて映す。
+      // 「正解は一つではない」「自分の意見だけが正解ではない」を伝え、「考え続けよう」で終える。指導案（Word）の 8. New Questions と同じ
+      CLOSING: {
+        QUOTE: "The opposite of a correct statement is a false statement. But the opposite of a profound truth may well be another profound truth.",
+        BY: "Niels Bohr（ニールス・ボーア　物理学者）",
+        JA: "正しい主張の反対は、誤った主張である。しかし、深い真理の反対は、もう一つの深い真理かもしれない。",
+        END: "Keep thinking!",
+        END_JA: "正解は一つではない。だから、考え続けよう。",
+      },
       FINAL_QUESTION: "Accepting refugees is one way to save lives.\nWhat else can Japan — and you — do to put “human life first”?",
       FINAL_QUESTION_JA: "受け入れることは命を救う方法の一つ。では「人命第一」のために、日本や私たちにできることは、ほかに何があるだろう？",
       // 最後の問いを3つ出す（先生の指示。2026-12-14。一つの答えから新しい問いが生まれることを伝えるため）。

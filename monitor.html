@@ -195,6 +195,16 @@
   .final .fq li::before { content: counter(fq); grid-row: span 2; text-align: center; font-family: var(--font-en); font-weight: 900; font-size: clamp(30px, 3.4vw, 54px); color: var(--cookie); line-height: 1; }
   .final .fq .en { font-family: var(--font-en); font-weight: 900; color: var(--ink); letter-spacing: -0.01em; font-size: clamp(22px, 2.5vw, 40px); line-height: 1.25; }
   .final .fq .jp { font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-2); }
+  /* 結びのことば（CLOSING。2026-12-17） */
+  .final .subtabs { justify-content: center; margin-bottom: 14px; }
+  .closing { max-width: 1240px; margin: 0 auto; }
+  .closing .cq { font-family: var(--font-en); font-weight: 800; color: var(--ink); font-size: clamp(24px, 2.9vw, 46px); line-height: 1.3; letter-spacing: -0.01em; margin: 10px 0 0; }
+  .closing .cq::before { content: "\201C"; }
+  .closing .cq::after { content: "\201D"; }
+  .closing .by { font-family: var(--font-en); font-weight: 700; color: var(--cookie); font-size: clamp(16px, 1.6vw, 24px); margin: 12px 0 0; }
+  .closing .cja { font-size: clamp(17px, 1.8vw, 28px); color: var(--ink-2); margin: 14px auto 0; max-width: 1100px; }
+  .closing .end { font-family: var(--font-en); font-weight: 900; color: var(--cookie); font-size: clamp(48px, 7vw, 116px); letter-spacing: -0.02em; line-height: 1.05; margin: clamp(22px, 4.5vh, 54px) 0 0; }
+  .closing .endja { font-size: clamp(18px, 2vw, 32px); font-weight: 700; color: var(--ink); margin: 8px 0 0; }
 
   .empty { color: var(--ink-3); font-size: 18px; padding: 30px 0; text-align: center; }
   @media (max-width: 860px) {
@@ -438,11 +448,24 @@
     <!-- 6 新たな問い -->
     <section class="pane hidden" data-pane="final">
       <div class="final">
+        <div class="subtabs hidden" id="fViewBar">
+          <div class="seg" id="fView"><button data-v="q">新たな問い</button><button data-v="close">結びのことば</button></div>
+          <span class="small muted">→ ← でも切りかえ</span>
+        </div>
         <p class="say hidden" id="fSay" style="margin:0 auto 18px"></p>
-        <div class="quote" id="finalQuote"></div>
-        <p class="q" id="finalQ"></p>
-        <p class="ja" id="finalQja"></p>
-        <ol class="fq hidden" id="finalList"></ol>
+        <div id="fQuestions">
+          <div class="quote" id="finalQuote"></div>
+          <p class="q" id="finalQ"></p>
+          <p class="ja" id="finalQja"></p>
+          <ol class="fq hidden" id="finalList"></ol>
+        </div>
+        <div class="closing hidden" id="fClosing">
+          <p class="cq" id="cQuote"></p>
+          <p class="by" id="cBy"></p>
+          <p class="cja" id="cJa"></p>
+          <p class="end" id="cEnd"></p>
+          <p class="endja" id="cEndJa"></p>
+        </div>
       </div>
     </section>
   </div>
@@ -528,7 +551,17 @@
     $("#finalList").classList.toggle("hidden", !fqs.length);
     $("#finalQ").classList.toggle("hidden", !!fqs.length);
     $("#finalQja").classList.toggle("hidden", !!fqs.length);
-    say("#fSay", fqs.length > 1 ? String(SAY.finalMany || "").replace("{n}", ["", "one", "two", "three", "four", "five"][fqs.length] || fqs.length) : SAY.finalOne);
+    // 結びのことば（CLOSING があるトピックだけ。2026-12-17）
+    const CL = T.CLOSING;
+    $("#fViewBar").classList.toggle("hidden", !CL);
+    if (CL) {
+      $("#cQuote").textContent = CL.QUOTE || "";
+      $("#cBy").textContent = CL.BY ? "— " + CL.BY : "";
+      $("#cJa").textContent = CL.JA || "";
+      $("#cEnd").textContent = CL.END || "";
+      $("#cEndJa").textContent = CL.END_JA || "";
+    }
+    setFinalView("q");
     // 投票しないトピック（研究授業。2026-12-14）：「最初の考え」タブに、Lesson に入る前に書いた英文の立場を出す
     const noVote = T.VOTE === false;
     $("#voteTtl").textContent = noVote ? "Before the lesson — What did you think?" : "Step 1 — What do you think now?";
@@ -630,6 +663,17 @@
     window.open(u.href, "_blank");
   };
 
+  // 「新たな問い」タブの表示：q＝問い、close＝結びのことば（CLOSING があるトピックだけ。2026-12-17）
+  function setFinalView(v) {
+    const fView = v === "close" && T.CLOSING ? "close" : "q";
+    $$("#fView button").forEach((b) => b.classList.toggle("on", b.dataset.v === fView));
+    $("#fQuestions").classList.toggle("hidden", fView !== "q");
+    $("#fClosing").classList.toggle("hidden", fView !== "close");
+    const n = (T.FINAL_QUESTIONS || []).length;
+    say("#fSay", fView === "close" ? SAY.closing : n > 1 ? String(SAY.finalMany || "").replace("{n}", ["", "one", "two", "three", "four", "five"][n] || n) : SAY.finalOne);
+  }
+  $("#fView").onclick = (e) => { const b = e.target.closest("button"); if (b) setFinalView(b.dataset.v); };
+
   /* ================= タブ ================= */
   let tab = "setup";
   function showTab(t) {
@@ -647,6 +691,7 @@
     else if (e.key === " ") { e.preventDefault(); if (tab === "debate") { if (teamsUI.view === "timer") debate.toggle(); } else if (tab === "write") (wTimer.running ? wTimer.pause() : wTimer.start()); else if (tab === "reflect") rfTimer.toggle(); }
     else if (e.key === "ArrowRight" && tab === "debate" && teamsUI.view === "timer") debate.next();
     else if (e.key === "ArrowLeft" && tab === "debate" && teamsUI.view === "timer") debate.prev();
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tab === "final" && T.CLOSING) setFinalView(e.key === "ArrowRight" ? "close" : "q");
     else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       // 時間調整：↑ でのばす・↓ でちぢめる（ディベートは30秒、ライティングと振り返りは1分）
       const up = e.key === "ArrowUp" ? 1 : -1;
