@@ -828,7 +828,7 @@
   }
   /* ---- 音（2026-12-17 作り直し。Part 4 のディベートで時間切れの音が鳴らなかったため。先生の指示） ----
      ・ページのどこかをクリック・タップ・キーを押すたびに、音を出せる状態にする（Space キーでスタートしたときも）
-     ・時間切れの音は、同じ「ピピピピッ」を WAV にして <audio> で鳴らす。だめなときだけ Web Audio で鳴らす。
+     ・時間切れの音（チャイム）は WAV にして <audio> で鳴らす。だめなときだけ Web Audio で同じ音を鳴らす。
        <audio> は、Web Audio が止められたまま（スタートをキーで押した・iPad の画面が消えた など）でも鳴り、iPad の消音モードでも鳴る
      ・タイマーが動いている間は、画面が暗くならないようにする（Wake Lock。画面が消えるとタイマーと音が止まる端末がある） */
   let actx = null;
@@ -837,21 +837,36 @@
     if (actx.state !== "running") { try { const p = actx.resume(); p && p.catch && p.catch(() => {}); } catch {} }
     return actx;
   }
-  const ALARM = { freq: 2000, vol: 0.7, gap: 0.9, step: 0.13, n: 4 }; // 2kHz の矩形波・4つで1組・1組ごとに 0.9 秒
+  // 時間切れの音：やさしいチャイム「ポロロン♪」（ド・ミ・ソ・ド を木琴のように）を3回（2026-12-18。先生の指示。
+  // 前の「ピピピピッ」（2kHz の矩形波。2026-12-16）は警報音のようだった）。高めの音域で、教室でも聞こえる大きさにそろえる
+  const CHIME = { notes: [1046.5, 1318.5, 1568, 2093], step: 0.17, gap: 1.4, decay: 0.45, last: 0.9, vol: 0.85 };
+  // 鳴らす音の一覧：[始まる秒, 高さ（Hz）, 消えていく速さ（秒）]。最後の音だけ長く響かせる
+  function chimeNotes(groups) {
+    const list = [];
+    for (let k = 0; k < groups; k++) CHIME.notes.forEach((hz, j) => list.push([0.02 + k * CHIME.gap + j * CHIME.step, hz, j === CHIME.notes.length - 1 ? CHIME.last : CHIME.decay]));
+    return list;
+  }
   function alarmWav(groups) {
-    const rate = 44100, len = Math.ceil(rate * (0.02 + (groups - 1) * ALARM.gap + (ALARM.n - 1) * ALARM.step + 0.12));
+    const rate = 44100;
+    const len = Math.ceil(rate * (0.02 + (groups - 1) * CHIME.gap + (CHIME.notes.length - 1) * CHIME.step + CHIME.last * 3));
+    const f = new Float32Array(len);
+    for (const [t0, hz, tau] of chimeNotes(groups)) {
+      const s0 = Math.round(rate * t0), n = Math.min(len - s0, Math.round(rate * tau * 3));
+      for (let s = 0; s < n; s++) {
+        const x = s / rate, env = Math.min(1, x / 0.006) * Math.exp(-x / tau);
+        // 正弦波に、すぐ消える4倍音を少し足す（木琴のような「コン」という当たり）
+        f[s0 + s] += env * (Math.sin(2 * Math.PI * hz * x) + 0.12 * Math.exp(-x / 0.08) * Math.sin(2 * Math.PI * hz * 4 * x));
+      }
+    }
+    let peak = 0;
+    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(f[i]));
+    const gain = peak ? (CHIME.vol * 32767) / peak : 0;
     const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
     const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
     str(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
     v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
     v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, len * 2, true);
-    for (let k = 0; k < groups; k++) for (let j = 0; j < ALARM.n; j++) {
-      const s0 = Math.round(rate * (0.02 + k * ALARM.gap + j * ALARM.step));
-      for (let s = 0; s < rate * 0.08; s++) {
-        const x = s / rate, env = x < 0.004 ? x / 0.004 : x > 0.075 ? Math.max(0, (0.08 - x) / 0.005) : 1;
-        v.setInt16(44 + (s0 + s) * 2, Math.round((Math.sin(2 * Math.PI * ALARM.freq * x) >= 0 ? 1 : -1) * env * ALARM.vol * 32767), true);
-      }
-    }
+    for (let i = 0; i < len; i++) v.setInt16(44 + i * 2, Math.round(f[i] * gain), true);
     return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
   }
   const alarmEls = {}, priming = new Set();
@@ -902,8 +917,7 @@
       }
     } catch {}
   }
-  // 時間切れの音：デジタルタイマーのような「ピピピピッ」を3回（2026-12-16。先生の指示。前の音は小さくて気づきにくかった）。
-  // 矩形波の高い音（2kHz）は、同じ音量でも教室でよく聞こえる。まず <audio> で鳴らし、だめなら Web Audio で（2026-12-17）
+  // 時間切れの音：やさしいチャイムを3回（上の CHIME）。まず <audio> で鳴らし、だめなら Web Audio で（2026-12-17）
   function alarm(groups = 3) {
     try { audio(); } catch {} // 「Submit soon!」などの短い合図のために、Web Audio も起こしておく
     const el = alarmEl(groups);
@@ -920,22 +934,21 @@
     try {
       const a = audio();
       const out = a.createGain();
-      out.gain.value = 0.55;
+      out.gain.value = 0.5;
       out.connect(a.destination);
       const t0 = a.currentTime + 0.02;
-      for (let k = 0; k < groups; k++) {
-        for (let j = 0; j < 4; j++) {
-          const t = t0 + k * 0.9 + j * 0.13;
+      for (const [dt, hz, tau] of chimeNotes(groups)) {
+        const t = t0 + dt;
+        [[hz, 1, tau], [hz * 4, 0.12, 0.08]].forEach(([f, peak, decay]) => {
           const o = a.createOscillator(), g = a.createGain();
-          o.type = "square";
-          o.frequency.value = 2000;
+          o.type = "sine";
+          o.frequency.value = f;
           o.connect(g); g.connect(out);
           g.gain.setValueAtTime(0, t);
-          g.gain.linearRampToValueAtTime(1, t + 0.004);
-          g.gain.setValueAtTime(1, t + 0.075);
-          g.gain.linearRampToValueAtTime(0, t + 0.08);
-          o.start(t); o.stop(t + 0.09);
-        }
+          g.gain.linearRampToValueAtTime(peak, t + 0.006);
+          g.gain.setTargetAtTime(0, t + 0.006, decay);
+          o.start(t); o.stop(t + 0.006 + decay * 5);
+        });
       }
     } catch {}
   }
